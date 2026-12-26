@@ -71,6 +71,9 @@ web/
 
 The browser asks only for the chunks around the view.
 
+The ground of each chunk is calculated in a web worker (`ground.worker.ts`), so the map keeps moving meanwhile.
+A frame is drawn only when something changed. Add `?fps` to the address of the page to see how smooth it is.
+
 Files that decide how the map looks, in `web/src/map/`:
 
 | File | What it decides |

@@ -9,15 +9,16 @@ import rockUrl from '../assets/rock.jpg';
 import shoreUrl from '../assets/shore.jpg';
 import snowUrl from '../assets/snow.jpg';
 import waterNormalUrl from '../assets/water-normal.jpg';
-import { MountainRelief } from './MountainRelief.ts';
 
 /** Photos of the ground. Their order is the number of their layer in the ground material. */
 const GROUND_PHOTOS = [grassUrl, snowUrl, rockUrl, shoreUrl, forestUrl];
-const PHOTO_SIZE = 1024;
+/** Pixels per side, also in the bumps of the rock. */
+export const PHOTO_SIZE = 1024;
 
 /** Files the map needs before it can be drawn. See `assets/CREDITS.md` for where they come from. */
 export interface MapAssets {
-  relief: MountainRelief;
+  /** Samples for `MountainRelief`. */
+  relief: Uint16Array;
   groundPhotos: THREE.DataArrayTexture;
   rockNormal: THREE.Texture;
   /** A loose rock, about one tile wide. */
@@ -36,10 +37,10 @@ export async function loadMapAssets(): Promise<MapAssets> {
   return { relief, groundPhotos, rockNormal, rockModel, waterNormal };
 }
 
-async function loadRelief(): Promise<MountainRelief> {
+async function loadRelief(): Promise<Uint16Array> {
   const response = await fetch(reliefUrl);
   if (!response.ok) throw new Error(`${reliefUrl} answered ${response.status}`);
-  return new MountainRelief(new Uint16Array(await response.arrayBuffer()));
+  return new Uint16Array(await response.arrayBuffer());
 }
 
 /** Puts all the photos in a single texture, because a material can use only a few textures. */
@@ -84,7 +85,8 @@ function repeat<T extends THREE.Texture>(texture: T): T {
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
-  texture.anisotropy = 4;
+  // Enough for the angle of the camera, which never changes.
+  texture.anisotropy = 2;
   texture.needsUpdate = true;
   return texture;
 }

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { MapSummary } from '../api/mapApi.ts';
-import { DEEPEST, type Ground, SHALLOWEST } from './terrainMesh.ts';
+import { DEEPEST, SEA_LEVEL, SHALLOWEST, type WetArea } from './groundData.ts';
+import type { Ground } from './terrainMesh.ts';
 
-export const SEA_LEVEL = -0.12;
 /** How far the open sea goes beyond the map, in tiles. */
 const OPEN_SEA = 2000;
 
@@ -115,11 +115,12 @@ export class Water {
     this.time.value = seconds;
   }
 
-  createMesh(ground: Ground): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
-    const { x, y, z: width, w: height } = ground.area;
+  /** The water of one chunk, only as big as its wet area. */
+  createMesh(ground: Ground, wetArea: WetArea): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+    const { left, top, right, bottom } = wetArea;
     const mesh = new THREE.Mesh(this.square, this.createMaterial(ground.shapeTexture, ground.area));
-    mesh.scale.set(width, 1, height);
-    mesh.position.set(x, SEA_LEVEL, y);
+    mesh.scale.set(right - left, 1, bottom - top);
+    mesh.position.set(left, SEA_LEVEL, top);
     return mesh;
   }
 

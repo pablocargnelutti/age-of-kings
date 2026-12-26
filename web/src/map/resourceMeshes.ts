@@ -11,18 +11,21 @@ interface ResourceModel {
   material: THREE.Material;
 }
 
+/** Ground that climbs more than this many tiles in one tile is already the slope of a mountain. */
+const STEEP = 0.55;
+/** Steep ground below this height, in tiles, is only the bank of a river. */
+const BANK_HEIGHT = 1.5;
+
 /** Draws the resources of the map. Keeps one model per resource and repeats it on every tile. */
 export class ResourceModels {
   /** In the order of `MapSummary.resources`. Empty for the resource "none". */
   private readonly models: (ResourceModel | undefined)[];
   private readonly store: TileStore;
   private readonly mountain: number;
-  private readonly wood: number;
 
   constructor(store: TileStore, assets: MapAssets) {
     this.store = store;
     this.mountain = store.map.terrains.findIndex(({ id }) => id === 'mountain');
-    this.wood = store.map.resources.findIndex(({ id }) => id === 'wood');
     this.models = store.map.resources.map(({ id, color }) => {
       if (id === 'none') return undefined;
       return id === 'wood' ? createTree() : createRocks(assets.rockModel, color);
@@ -31,12 +34,14 @@ export class ResourceModels {
 
   /**
    * One mesh for each resource found in the chunk, placed in map coordinates.
-   * Mountains only show their trees: loose rocks spoil the look of the slopes and summits.
+   * Nothing is drawn on the mountains: trees and loose rocks spoil the look of the slopes and summits.
    */
   createMeshes(chunk: MapChunk, ground: GroundShape): THREE.InstancedMesh[] {
     const tilesByResource = new Map<number, number[]>();
     chunk.resources.forEach((resource, tile) => {
-      if (chunk.terrain[tile] === this.mountain && resource !== this.wood) return;
+      if (chunk.terrain[tile] === this.mountain) return;
+      const { x, y } = this.placeOf(chunk, tile);
+      if (ground.heightAt(x, y) > BANK_HEIGHT && ground.steepnessAt(x, y) > STEEP) return;
       const tiles = tilesByResource.get(resource);
       if (tiles) tiles.push(tile);
       else tilesByResource.set(resource, [tile]);
@@ -57,6 +62,15 @@ export class ResourceModels {
     }
   }
 
+  /** The tile in the whole map, and a point near its center that is not the same in every tile. */
+  private placeOf(chunk: MapChunk, tile: number) {
+    const column = chunk.chunkX * this.store.map.chunkSize + (tile % chunk.width);
+    const row = chunk.chunkY * this.store.map.chunkSize + Math.floor(tile / chunk.width);
+    const x = column + 0.3 + randomAt(column, row, 4) * 0.4;
+    const y = row + 0.3 + randomAt(column, row, 5) * 0.4;
+    return { column, row, x, y };
+  }
+
   private createMesh(
     chunk: MapChunk,
     ground: GroundShape,
@@ -68,10 +82,7 @@ export class ResourceModels {
     const tint = new THREE.Color();
 
     tiles.forEach((tile, instance) => {
-      const column = chunk.chunkX * this.store.map.chunkSize + (tile % chunk.width);
-      const row = chunk.chunkY * this.store.map.chunkSize + Math.floor(tile / chunk.width);
-      const x = column + 0.3 + randomAt(column, row, 4) * 0.4;
-      const y = row + 0.3 + randomAt(column, row, 5) * 0.4;
+      const { column, row, x, y } = this.placeOf(chunk, tile);
       placement.position.set(x, ground.heightAt(x, y), y);
       placement.rotation.y = randomAt(column, row, 6) * Math.PI * 2;
       placement.scale.setScalar(0.75 + randomAt(column, row, 7) * 0.6);

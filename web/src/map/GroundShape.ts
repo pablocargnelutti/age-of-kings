@@ -27,6 +27,15 @@ export function highestGround(maxElevation: number): number {
   return Math.max(highestBase, highestBase * BASE_IN_MOUNTAINS + RELIEF_HEIGHT);
 }
 
+/** What a `GroundShape` is made of. It can be sent from one thread to another. */
+export interface GroundShapeData {
+  left: number;
+  top: number;
+  columns: number;
+  rows: number;
+  heights: Float32Array<ArrayBuffer>;
+}
+
 /**
  * The shape of the ground of one chunk. It smooths the elevation of the tiles and raises real
  * mountains on the mountain tiles. This is only for the eyes: the rules of the game use the tiles.
@@ -37,18 +46,28 @@ export class GroundShape {
   /** Samples per side, without the margin. The last ones are shared with the next chunk. */
   readonly columns: number;
   readonly rows: number;
+  readonly data: GroundShapeData;
   private readonly stride: number;
   private readonly heights: Float32Array;
 
-  constructor(store: TileStore, relief: MountainRelief, chunk: MapChunk) {
-    this.left = chunk.chunkX * store.map.chunkSize;
-    this.top = chunk.chunkY * store.map.chunkSize;
-    this.columns = chunk.width * SAMPLES_PER_TILE + 1;
-    this.rows = chunk.height * SAMPLES_PER_TILE + 1;
-    this.stride = this.columns + SAMPLE_MARGIN * 2;
+  constructor(data: GroundShapeData) {
+    this.data = data;
+    this.left = data.left;
+    this.top = data.top;
+    this.columns = data.columns;
+    this.rows = data.rows;
+    this.stride = data.columns + SAMPLE_MARGIN * 2;
+    this.heights = data.heights;
+  }
+
+  static calculate(store: TileStore, relief: MountainRelief, chunk: MapChunk): GroundShape {
+    const left = chunk.chunkX * store.map.chunkSize;
+    const top = chunk.chunkY * store.map.chunkSize;
+    const columns = chunk.width * SAMPLES_PER_TILE + 1;
+    const rows = chunk.height * SAMPLES_PER_TILE + 1;
 
     const mountain = store.map.terrains.findIndex(({ id }) => id === 'mountain');
-    const area = { left: this.left, top: this.top, width: chunk.width, height: chunk.height };
+    const area = { left, top, width: chunk.width, height: chunk.height };
     const elevation = new TileBlend(area, (x, y) => store.elevationAt(x, y));
     const mountains = new TileBlend(area, (x, y) => (store.terrainAt(x, y) === mountain ? 1 : 0));
     mountains.average(FOOTHILLS);
@@ -56,22 +75,23 @@ export class GroundShape {
     const land = new TileBlend(area, (x, y) => (store.elevationAt(x, y) > 0 ? 1 : 0));
     land.average(2);
 
-    this.heights = new Float32Array(this.stride * (this.rows + SAMPLE_MARGIN * 2));
+    const heights = new Float32Array((columns + SAMPLE_MARGIN * 2) * (rows + SAMPLE_MARGIN * 2));
     let index = 0;
-    for (let row = -SAMPLE_MARGIN; row < this.rows + SAMPLE_MARGIN; row++) {
-      for (let column = -SAMPLE_MARGIN; column < this.columns + SAMPLE_MARGIN; column++) {
-        const x = this.left + column / SAMPLES_PER_TILE;
-        const y = this.top + row / SAMPLES_PER_TILE;
+    for (let row = -SAMPLE_MARGIN; row < rows + SAMPLE_MARGIN; row++) {
+      for (let column = -SAMPLE_MARGIN; column < columns + SAMPLE_MARGIN; column++) {
+        const x = left + column / SAMPLES_PER_TILE;
+        const y = top + row / SAMPLES_PER_TILE;
         const [wanderX, wanderY] = wander(x, y);
         const height = relief.at(x, y);
         const hills = smoothstep(0.5, 1, land.at(wanderX, wanderY)) * height * HILL_HEIGHT;
         const base = elevation.at(wanderX, wanderY) + hills;
         // Half of the tiles around the border of a mountain are mountain: the climb starts there.
         const climb = smoothstep(0.42, 0.95, mountains.at(wanderX, wanderY));
-        this.heights[index++] =
+        heights[index++] =
           base * (1 - climb * (1 - BASE_IN_MOUNTAINS)) + climb * height * RELIEF_HEIGHT;
       }
     }
+    return new GroundShape({ left, top, columns, rows, heights });
   }
 
   /** Height of a sample, counted from the corner of the chunk. */
@@ -91,6 +111,15 @@ export class GroundShape {
     const bottom =
       this.sample(column, row + 1) * (1 - right) + this.sample(column + 1, row + 1) * right;
     return top * (1 - down) + bottom * down;
+  }
+
+  /** How much any point of the chunk climbs, in tiles of height for each tile of distance. */
+  steepnessAt(x: number, y: number): number {
+    const step = 0.5;
+    return Math.hypot(
+      this.heightAt(x + step, y) - this.heightAt(x - step, y),
+      this.heightAt(x, y + step) - this.heightAt(x, y - step),
+    );
   }
 
   /** How much a sample sinks (negative) or stands out (positive) from its surroundings, in tiles. */
