@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { PNG } from 'pngjs';
 import { MapError } from './MapError.ts';
+import { PixelProblems } from './PixelProblems.ts';
 
 /** A map layer as painted: one pixel per tile, 4 bytes per pixel (red, green, blue, alpha). */
 export interface LayerImage {
@@ -9,8 +10,6 @@ export interface LayerImage {
   height: number;
   pixels: Uint8Array;
 }
-
-const MAX_REPORTED_PIXELS = 5;
 
 export async function readLayerImage(file: string): Promise<LayerImage> {
   let bytes: Buffer;
@@ -32,29 +31,16 @@ export async function readLayerImage(file: string): Promise<LayerImage> {
 export function decodeColors(image: LayerImage, palette: { color: string }[]): Uint8Array {
   const indexByColor = new Map(palette.map(({ color }, index) => [color.toUpperCase(), index]));
   const layer = new Uint8Array(image.width * image.height);
-  const examples: string[] = [];
-  let unknownPixels = 0;
+  const unknownColors = new PixelProblems(image.width);
 
   for (let tile = 0; tile < layer.length; tile++) {
     const color = colorAt(image, tile);
     const index = indexByColor.get(color);
-    if (index !== undefined) {
-      layer[tile] = index;
-      continue;
-    }
-    unknownPixels++;
-    if (examples.length < MAX_REPORTED_PIXELS) {
-      const x = tile % image.width;
-      const y = Math.floor(tile / image.width);
-      examples.push(`${color} at pixel (${x}, ${y})`);
-    }
+    if (index === undefined) unknownColors.add(tile, color);
+    else layer[tile] = index;
   }
 
-  if (unknownPixels > 0) {
-    throw new MapError(
-      `${image.file}: ${unknownPixels} pixel(s) with an unknown color, such as ${examples.join(', ')}`,
-    );
-  }
+  unknownColors.throwIfAny(image.file, 'with an unknown color');
   return layer;
 }
 

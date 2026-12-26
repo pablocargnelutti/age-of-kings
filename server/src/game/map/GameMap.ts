@@ -1,4 +1,4 @@
-import type { MapChunk, MapSummary, Resource, Terrain } from './mapTypes.ts';
+import type { MapChunk, MapSummary, Passability, Resource, Terrain } from './mapTypes.ts';
 
 export const CHUNK_SIZE = 50;
 
@@ -8,9 +8,12 @@ export interface GameMapData {
   width: number;
   height: number;
   terrains: Terrain[];
+  passabilities: Passability[];
   resources: Resource[];
   /** One value per tile, row by row: a position in `terrains`. */
   terrainLayer: Uint8Array;
+  /** One value per tile, row by row: a position in `passabilities`. */
+  passabilityLayer: Uint8Array;
   /** One value per tile, row by row: a position in `resources`. */
   resourceLayer: Uint8Array;
   /** One value per tile, row by row: elevation in tiles. */
@@ -34,7 +37,7 @@ export class GameMap {
   }
 
   getSummary(): MapSummary {
-    const { id, name, width, height, terrains, resources } = this.data;
+    const { id, name, width, height, terrains, passabilities, resources } = this.data;
     return {
       id,
       name,
@@ -43,6 +46,7 @@ export class GameMap {
       chunkSize: CHUNK_SIZE,
       maxElevation: this.maxElevation,
       terrains,
+      passabilities,
       resources,
     };
   }
@@ -71,6 +75,7 @@ export class GameMap {
       width,
       height,
       terrain: cut(this.data.terrainLayer),
+      passability: cut(this.data.passabilityLayer),
       resources: cut(this.data.resourceLayer),
       elevation: cut(this.data.elevationLayer).map((value) => Math.round(value * 100) / 100),
     };

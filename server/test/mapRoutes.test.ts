@@ -19,6 +19,7 @@ for (const mapId of ['map1', 'map2']) {
         const chunk = response.json<MapChunk>();
         const size = chunk.width * chunk.height;
         assert.equal(chunk.terrain.length, size);
+        assert.equal(chunk.passability.length, size);
         assert.equal(chunk.resources.length, size);
         assert.equal(chunk.elevation.length, size);
         tiles += size;

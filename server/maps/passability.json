@@ -1,0 +1,6 @@
+[
+  { "id": "none", "color": "#000000", "land": false, "ship": false },
+  { "id": "land", "color": "#00C000", "land": true, "ship": false },
+  { "id": "ship", "color": "#0000FF", "land": false, "ship": true },
+  { "id": "both", "color": "#FFFF00", "land": true, "ship": true }
+]
