@@ -1,6 +1,8 @@
-import type { MapChunk, MapSummary, Passability, Resource, Terrain } from './mapTypes.ts';
+import type { MapChunk, MapOverview, MapSummary, Passability, Resource, Terrain } from './mapTypes.ts';
 
 export const CHUNK_SIZE = 50;
+/** Longest side of the overview. A bigger map skips tiles to fit. */
+export const MAX_OVERVIEW_SIZE = 256;
 
 export interface GameMapData {
   id: string;
@@ -49,6 +51,24 @@ export class GameMap {
       passabilities,
       resources,
     };
+  }
+
+  getOverview(): MapOverview {
+    const step = Math.ceil(Math.max(this.width, this.height) / MAX_OVERVIEW_SIZE);
+    const middle = Math.floor(step / 2);
+    const width = Math.ceil(this.width / step);
+    const height = Math.ceil(this.height / step);
+    const overview: MapOverview = { width, height, terrain: [], passability: [] };
+
+    for (let row = 0; row < height; row++) {
+      const y = Math.min(this.height - 1, row * step + middle);
+      for (let column = 0; column < width; column++) {
+        const tile = y * this.width + Math.min(this.width - 1, column * step + middle);
+        overview.terrain.push(this.data.terrainLayer[tile]!);
+        overview.passability.push(this.data.passabilityLayer[tile]!);
+      }
+    }
+    return overview;
   }
 
   /** Returns `undefined` when the chunk is outside the map. */

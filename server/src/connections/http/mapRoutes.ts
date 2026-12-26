@@ -18,6 +18,8 @@ const chunkParamsSchema = {
 export async function mapRoutes(server: FastifyInstance, { map }: { map: GameMap }) {
   server.get('/', async () => map.getSummary());
 
+  server.get('/overview', async () => map.getOverview());
+
   server.get<{ Params: ChunkParams }>(
     '/chunks/:chunkX/:chunkY',
     { schema: { params: chunkParamsSchema } },

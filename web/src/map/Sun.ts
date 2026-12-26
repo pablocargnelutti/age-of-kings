@@ -6,7 +6,7 @@ const DISTANCE = 200;
 /** Extra ground with shadows around the view, so they are not drawn again on every small move. */
 const MARGIN = 1.2;
 
-/** The light of a low sun, which comes from the left of the screen and casts long shadows. */
+/** The light of a low sun, which casts long shadows. It stays in its place when the view turns. */
 export class Sun {
   /** From the map to the sun. */
   readonly direction = new THREE.Vector3(-1, 0.95, 0.3).normalize();

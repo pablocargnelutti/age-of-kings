@@ -22,11 +22,10 @@ const SHORE_HEIGHT = 0.5;
 /** Elevation of the passes through the mountains, unless the map has them lower. */
 const PASS_ELEVATION = 0.8;
 /**
- * How far from a pass, in tiles, the mountains reach their full height. They do it sooner behind the
- * pass than in front of it, because there they would hide it from the camera.
+ * How far from a pass, in tiles, the mountains reach their full height. It is far enough for the pass
+ * to be seen from the four sides the camera can look from.
  */
-const PASS_REACH_BEHIND = 6;
-const PASS_REACH_IN_FRONT = 24;
+const PASS_REACH = 24;
 
 /** Extra samples around the chunk, to compare each point with its surroundings. */
 const SAMPLE_MARGIN = 8;
@@ -186,7 +185,7 @@ function shapeShore(height: number, water: number): number {
 /** Tells how far a tile is from the closest pass: from 0 in the pass to 1 where it has no effect. */
 function measureDistanceToPass(store: TileStore, area: TileArea): (x: number, y: number) => number {
   // The tiles this far are loaded, because a chunk waits for its neighbors and is bigger than this.
-  const reach = TILE_MARGIN + PASS_REACH_IN_FRONT;
+  const reach = TILE_MARGIN + PASS_REACH;
   const passes: { x: number; y: number }[] = [];
   for (let y = area.top - reach; y < area.top + area.height + reach; y++) {
     for (let x = area.left - reach; x < area.left + area.width + reach; x++) {
@@ -197,15 +196,9 @@ function measureDistanceToPass(store: TileStore, area: TileArea): (x: number, y:
   return (x, y) => {
     let closest = 1;
     for (const pass of passes) {
-      const right = x - pass.x;
-      const down = y - pass.y;
-      const distance = Math.hypot(right, down);
+      const distance = Math.hypot(x - pass.x, y - pass.y);
       if (distance === 0) return 0;
-      // The camera looks from the bottom right of the map: 1 is towards it.
-      const towardsCamera = Math.max(0, (right + down) / (distance * Math.SQRT2));
-      const passReach =
-        PASS_REACH_BEHIND + (PASS_REACH_IN_FRONT - PASS_REACH_BEHIND) * towardsCamera;
-      closest = Math.min(closest, (distance - 0.5) / passReach);
+      closest = Math.min(closest, (distance - 0.5) / PASS_REACH);
     }
     return closest;
   };

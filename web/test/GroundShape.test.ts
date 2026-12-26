@@ -98,6 +98,21 @@ test('a pass is low and gentle all the way through the mountain', () => {
   assert.ok(left.heightAt(18.5, 2.5) > 4);
 });
 
+test('the mountains do not hide a pass from any side', () => {
+  const isInPass = (y: number) => y >= 9 && y <= 11;
+  const [left] = shapesOf(createStore((x, y) => (!isMountain(x) ? 'v' : isInPass(y) ? 'p' : 'm')));
+  const pass = left.heightAt(10, 10.5);
+  for (const side of [-1, 1]) {
+    // The line of sight from the camera, which looks along the diagonals of the tiles
+    // and rises as much as it advances along each side of them.
+    for (let distance = 0.5; distance < 8; distance += 0.25) {
+      const sight = pass + distance;
+      const ground = left.heightAt(10 + distance, 10.5 + side * distance);
+      assert.ok(ground < sight + 0.3, `hidden from side ${side} at ${distance}`);
+    }
+  }
+});
+
 test('the center of each tile shows water only where ships can cross', () => {
   // A diagonal coast, a pond of one tile and an island of one tile.
   const isWater = (x: number, y: number) =>

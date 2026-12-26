@@ -38,6 +38,16 @@ export interface MapSummary {
   resources: Resource[];
 }
 
+/** The whole map reduced to a small image, for the minimap. Arrays go row by row, like in `MapChunk`. */
+export interface MapOverview {
+  width: number;
+  height: number;
+  /** Positions in `MapSummary.terrains`. */
+  terrain: number[];
+  /** Positions in `MapSummary.passabilities`. */
+  passability: number[];
+}
+
 /**
  * A rectangular piece of the map. The arrays hold one value per tile, row by row:
  * the tile at (column, row) of the chunk is at index `row * width + column`.
