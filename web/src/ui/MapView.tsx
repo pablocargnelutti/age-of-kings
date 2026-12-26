@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MapSummary } from '../api/mapApi.ts';
+import type { MapAssets } from '../map/mapAssets.ts';
 import { MapScene } from '../map/MapScene.ts';
 
 /** Places the 3D map on the page, with the interface on top of it. */
-export function MapView({ map }: { map: MapSummary }) {
+export function MapView({ map, assets }: { map: MapSummary; assets: MapAssets }) {
   const container = useRef<HTMLDivElement>(null);
   const [connected, setConnected] = useState(true);
   const [unsupported, setUnsupported] = useState(false);
@@ -13,6 +14,7 @@ export function MapView({ map }: { map: MapSummary }) {
       const scene = new MapScene({
         container: container.current!,
         map,
+        assets,
         onConnectionChange: setConnected,
       });
       return () => scene.dispose();
@@ -20,7 +22,7 @@ export function MapView({ map }: { map: MapSummary }) {
       console.error(error);
       setUnsupported(true);
     }
-  }, [map]);
+  }, [map, assets]);
 
   if (unsupported) {
     return <main className="message">This browser cannot show the map in 3D.</main>;

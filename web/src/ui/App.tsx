@@ -1,23 +1,29 @@
 import { useEffect, useState } from 'react';
 import { fetchMapSummary, type MapSummary } from '../api/mapApi.ts';
+import { loadMapAssets, type MapAssets } from '../map/mapAssets.ts';
 import { MapView } from './MapView.tsx';
 
 export function App() {
-  const [map, setMap] = useState<MapSummary>();
+  const [loaded, setLoaded] = useState<{ map: MapSummary; assets: MapAssets }>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchMapSummary(controller.signal).then(setMap, (error: unknown) => {
-      if (controller.signal.aborted) return;
-      console.error(error);
-      setFailed(true);
-    });
+    Promise.all([fetchMapSummary(controller.signal), loadMapAssets()]).then(
+      ([map, assets]) => {
+        if (!controller.signal.aborted) setLoaded({ map, assets });
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted) return;
+        console.error(error);
+        setFailed(true);
+      },
+    );
     return () => controller.abort();
   }, [attempt]);
 
-  if (map) return <MapView map={map} />;
+  if (loaded) return <MapView map={loaded.map} assets={loaded.assets} />;
 
   if (failed) {
     const retry = () => {

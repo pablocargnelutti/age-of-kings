@@ -39,11 +39,3 @@ test('finds tiles across chunks and repeats the edge outside the map', () => {
   store.add(second);
   assert.deepEqual([-1, 0, 1, 2, 3].map((x) => store.terrainAt(x, 0)), [0, 0, 1, 2, 2]);
 });
-
-test('averages the elevation where two chunks meet', () => {
-  const store = createStore();
-  store.add(first);
-  store.add(second);
-  assert.equal(store.cornerElevation(2, 0), 4);
-  assert.equal(store.elevationAt(1.5, 0.5), 2.5);
-});

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import type { MapSummary } from '../api/mapApi.ts';
+import { highestGround } from './GroundShape.ts';
 
 /** Zoom limits, in screen pixels per tile. */
 const MIN_ZOOM = 20;
@@ -15,6 +16,9 @@ const DIRECTION = new THREE.Vector3().setFromSphericalCoords(
   Math.PI / 2 - ISOMETRIC_TILT,
   Math.PI / 4,
 );
+
+/** Direction from any point of the map to the camera. */
+export const TO_CAMERA = DIRECTION.clone().normalize();
 
 /** Area of the map in tiles. */
 export interface Area {
@@ -63,15 +67,36 @@ export class MapCamera {
     this.controls.update();
   }
 
+  /** Whether any part of the screen shows what is around the map. */
+  seesBeyondMap(): boolean {
+    const { left, top, right, bottom } = this.areaBetween(0, 0);
+    // The view is a rectangle turned 45 degrees, so its corners are the farthest points.
+    return left < 0 || top < 0 || right > this.map.width || bottom > this.map.height;
+  }
+
+  /** Whether any of the objects can be on screen. */
+  seesAny(objects: THREE.Mesh[]): boolean {
+    this.camera.updateMatrixWorld();
+    const view = new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse),
+    );
+    return objects.some((object) => view.intersectsBox(new THREE.Box3().setFromObject(object)));
+  }
+
   /** The tiles that can be on screen, counting mountains whose base is below the bottom of the screen. */
   visibleArea(): Area {
+    return this.areaBetween(0, highestGround(this.map.maxElevation));
+  }
+
+  /** The part of the map on screen for any ground between two heights. */
+  private areaBetween(lowest: number, highest: number): Area {
     this.camera.updateMatrixWorld();
     const forward = this.camera.getWorldDirection(new THREE.Vector3());
     const area: Area = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
 
     for (const [screenX, screenY] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
       const corner = new THREE.Vector3(screenX, screenY, -1).unproject(this.camera);
-      for (const elevation of [0, this.map.maxElevation]) {
+      for (const elevation of [lowest, highest]) {
         const point = corner.clone().addScaledVector(forward, (elevation - corner.y) / forward.y);
         area.left = Math.min(area.left, point.x);
         area.right = Math.max(area.right, point.x);
