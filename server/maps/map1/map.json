@@ -2,6 +2,7 @@
   "name": "Northern Valley",
   "layers": {
     "terrain": "terrain.png",
+    "passability": "passability.png",
     "resources": "resources.png",
     "elevation": "elevation.png"
   },

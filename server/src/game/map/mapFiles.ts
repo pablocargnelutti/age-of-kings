@@ -1,12 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { MapError } from './MapError.ts';
-import type { Resource, Terrain } from './mapTypes.ts';
+import type { Passability, Resource, Terrain } from './mapTypes.ts';
 
 /** Contents of `map.json`. Layer values are file names inside the map folder. */
 export interface MapDefinition {
   name: string;
   layers: {
     terrain: string;
+    passability: string;
     resources: string;
     elevation?: string;
   };
@@ -22,6 +23,7 @@ export async function readMapDefinition(file: string): Promise<MapDefinition> {
     name: asString(map.name, `${file}: "name"`),
     layers: {
       terrain: asString(layers.terrain, `${file}: "layers.terrain"`),
+      passability: asString(layers.passability, `${file}: "layers.passability"`),
       resources: asString(layers.resources, `${file}: "layers.resources"`),
     },
   };
@@ -37,12 +39,25 @@ export async function readMapDefinition(file: string): Promise<MapDefinition> {
   return definition;
 }
 
-export async function readTerrains(file: string): Promise<Terrain[]> {
+/** `passabilities` are the ones that a terrain can name. */
+export async function readTerrains(file: string, passabilities: Passability[]): Promise<Terrain[]> {
+  const knownIds = new Set(passabilities.map(({ id }) => id));
   const entries = await readPalette(file);
   return entries.map(({ entry, id, color }) => ({
     id,
     color,
     elevation: asNumber(entry.elevation, `${file}: "elevation" of "${id}"`),
+    passability: asKnownIds(entry.passability, knownIds, `${file}: "passability" of "${id}"`),
+  }));
+}
+
+export async function readPassabilities(file: string): Promise<Passability[]> {
+  const entries = await readPalette(file);
+  return entries.map(({ entry, id, color }) => ({
+    id,
+    color,
+    land: asBoolean(entry.land, `${file}: "land" of "${id}"`),
+    ship: asBoolean(entry.ship, `${file}: "ship" of "${id}"`),
   }));
 }
 
@@ -98,4 +113,18 @@ function asString(value: unknown, label: string): string {
 function asNumber(value: unknown, label: string): number {
   if (typeof value !== 'number') throw new MapError(`${label} must be a number`);
   return value;
+}
+
+function asBoolean(value: unknown, label: string): boolean {
+  if (typeof value !== 'boolean') throw new MapError(`${label} must be true or false`);
+  return value;
+}
+
+function asKnownIds(value: unknown, knownIds: Set<string>, label: string): string[] {
+  if (!Array.isArray(value) || value.length === 0) throw new MapError(`${label} must be a list of ids`);
+  return value.map((item: unknown) => {
+    const id = asString(item, label);
+    if (!knownIds.has(id)) throw new MapError(`${label} has the unknown id "${id}"`);
+    return id;
+  });
 }

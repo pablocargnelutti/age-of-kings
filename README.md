@@ -36,8 +36,8 @@ for example `MAP_ID=map2 npm run dev`.
 
 | Request | Answer |
 |---|---|
-| `GET /api/map` | Name, size, terrains and resources of the map |
-| `GET /api/map/chunks/:chunkX/:chunkY` | Terrain, resources and elevation of 50 x 50 tiles |
+| `GET /api/map` | Name, size, terrains, passabilities and resources of the map |
+| `GET /api/map/chunks/:chunkX/:chunkY` | Terrain, passability, resources and elevation of 50 x 50 tiles |
 
 In both folders, `npm test` runs the tests and `npm run typecheck` checks the types.
 
@@ -94,8 +94,22 @@ Each folder in `server/maps/` is a complete map. One pixel is one tile, and ever
 |---|---|
 | `map.json` | Name, layer files and elevation range |
 | `terrain.png` | Kind of ground, with the colors of `maps/terrains.json` |
+| `passability.png` | Who can cross each tile, with the colors of `maps/passability.json` |
 | `resources.png` | What can be gathered, with the colors of `maps/resources.json` |
 | `elevation.png` | Optional. Grayscale: black is the lowest point and white the highest |
+
+Colors of `passability.png`:
+
+| Color | Who can cross |
+|---|---|
+| `#000000` black | Nobody |
+| `#00C000` green | People on foot |
+| `#0000FF` blue | Ships |
+| `#FFFF00` yellow | Both |
+
+It has to match the terrain. `maps/terrains.json` says what each terrain accepts: for example, `water` is only for
+ships, and `mountain` blocks the way except where a pass is painted green. The server refuses to start if a pixel
+does not match, and says which one.
 
 Without `elevation.png`, each tile uses the elevation of its terrain. Colors are shared by all maps, so a color
 always means the same thing. Save images as PNG and paint without soft edges: the server refuses to start

@@ -4,6 +4,16 @@ export interface Terrain {
   color: string;
   /** Elevation, in tiles, used by maps that have no `elevation.png`. */
   elevation: number;
+  /** Ids of the passabilities that its tiles can have. */
+  passability: string[];
+}
+
+/** Who can cross a tile. Each one is painted with its own color in `passability.png`. */
+export interface Passability {
+  id: string;
+  color: string;
+  land: boolean;
+  ship: boolean;
 }
 
 /** Something that can be gathered. Each one is painted with its own color in `resources.png`. */
@@ -24,6 +34,7 @@ export interface MapSummary {
   /** Highest point of the map, in tiles. */
   maxElevation: number;
   terrains: Terrain[];
+  passabilities: Passability[];
   resources: Resource[];
 }
 
@@ -38,6 +49,8 @@ export interface MapChunk {
   height: number;
   /** Positions in `MapSummary.terrains`. */
   terrain: number[];
+  /** Positions in `MapSummary.passabilities`. */
+  passability: number[];
   /** Positions in `MapSummary.resources`. */
   resources: number[];
   /** In tiles. Sea level is 0. */

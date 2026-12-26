@@ -8,6 +8,8 @@ import { loadMap } from '../src/game/map/mapLoader.ts';
 
 const GREEN = [0x60, 0xb0, 0x40];
 const BLUE = [0x20, 0x60, 0xc0];
+const LAND = [0, 0xc0, 0];
+const SHIP = [0, 0, 255];
 const BLACK = [0, 0, 0];
 const WHITE = [255, 255, 255];
 
@@ -17,15 +19,20 @@ beforeEach(async () => {
   mapsDirectory = await mkdtemp(path.join(os.tmpdir(), 'maps-'));
   await mkdir(path.join(mapsDirectory, 'tiny'));
   await writeJson('terrains.json', [
-    { id: 'valley', color: '#60B040', elevation: 0.5 },
-    { id: 'water', color: '#2060C0', elevation: -1 },
+    { id: 'valley', color: '#60B040', elevation: 0.5, passability: ['land'] },
+    { id: 'water', color: '#2060C0', elevation: -1, passability: ['ship'] },
+  ]);
+  await writeJson('passability.json', [
+    { id: 'land', color: '#00C000', land: true, ship: false },
+    { id: 'ship', color: '#0000FF', land: false, ship: true },
   ]);
   await writeJson('resources.json', [{ id: 'none', color: '#000000' }]);
   await writeJson('tiny/map.json', {
     name: 'Tiny',
-    layers: { terrain: 'terrain.png', resources: 'resources.png' },
+    layers: { terrain: 'terrain.png', passability: 'passability.png', resources: 'resources.png' },
   });
   await writeImage('tiny/terrain.png', 2, [GREEN, BLUE]);
+  await writeImage('tiny/passability.png', 2, [LAND, SHIP]);
   await writeImage('tiny/resources.png', 2, [BLACK, BLACK]);
 });
 
@@ -40,7 +47,12 @@ test('uses the elevation of each terrain when there is no elevation layer', asyn
 test('scales the elevation layer to the range of the map', async () => {
   await writeJson('tiny/map.json', {
     name: 'Tiny',
-    layers: { terrain: 'terrain.png', resources: 'resources.png', elevation: 'elevation.png' },
+    layers: {
+      terrain: 'terrain.png',
+      passability: 'passability.png',
+      resources: 'resources.png',
+      elevation: 'elevation.png',
+    },
     elevationRange: { min: -3, max: 25 },
   });
   await writeImage('tiny/elevation.png', 2, [BLACK, WHITE]);
@@ -51,6 +63,19 @@ test('scales the elevation layer to the range of the map', async () => {
 test('reports the file, color and position of an unknown color', async () => {
   await writeImage('tiny/terrain.png', 2, [GREEN, [1, 2, 3]]);
   await assert.rejects(loadMap(mapsDirectory, 'tiny'), /terrain\.png: 1 pixel.*#010203 at pixel \(1, 0\)/);
+});
+
+test('reads who can cross each tile', async () => {
+  const chunk = (await loadMap(mapsDirectory, 'tiny')).getChunk(0, 0);
+  assert.deepEqual(chunk?.passability, [0, 1]);
+});
+
+test('rejects a passability that does not match the terrain', async () => {
+  await writeImage('tiny/passability.png', 2, [LAND, LAND]);
+  await assert.rejects(
+    loadMap(mapsDirectory, 'tiny'),
+    /passability\.png: 1 pixel.*"land" on "water" at pixel \(1, 0\)/,
+  );
 });
 
 test('rejects layers of different sizes', async () => {

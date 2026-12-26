@@ -13,15 +13,16 @@ function createStore() {
     chunkSize: 2,
     maxElevation: 6,
     terrains: [],
+    passabilities: [],
     resources: [],
   });
 }
 
 const first: MapChunk = {
-  chunkX: 0, chunkY: 0, width: 2, height: 1, terrain: [0, 1], resources: [0, 0], elevation: [0, 2],
+  chunkX: 0, chunkY: 0, width: 2, height: 1, terrain: [0, 1], passability: [0, 0], resources: [0, 0], elevation: [0, 2],
 };
 const second: MapChunk = {
-  chunkX: 1, chunkY: 0, width: 1, height: 1, terrain: [2], resources: [0], elevation: [6],
+  chunkX: 1, chunkY: 0, width: 1, height: 1, terrain: [2], passability: [0], resources: [0], elevation: [6],
 };
 
 test('waits for the neighbors before drawing a chunk', () => {
