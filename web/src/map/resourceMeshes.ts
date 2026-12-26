@@ -16,19 +16,27 @@ export class ResourceModels {
   /** In the order of `MapSummary.resources`. Empty for the resource "none". */
   private readonly models: (ResourceModel | undefined)[];
   private readonly store: TileStore;
+  private readonly mountain: number;
+  private readonly wood: number;
 
   constructor(store: TileStore, assets: MapAssets) {
     this.store = store;
+    this.mountain = store.map.terrains.findIndex(({ id }) => id === 'mountain');
+    this.wood = store.map.resources.findIndex(({ id }) => id === 'wood');
     this.models = store.map.resources.map(({ id, color }) => {
       if (id === 'none') return undefined;
       return id === 'wood' ? createTree() : createRocks(assets.rockModel, color);
     });
   }
 
-  /** One mesh for each resource found in the chunk, placed in map coordinates. */
+  /**
+   * One mesh for each resource found in the chunk, placed in map coordinates.
+   * Mountains only show their trees: loose rocks spoil the look of the slopes and summits.
+   */
   createMeshes(chunk: MapChunk, ground: GroundShape): THREE.InstancedMesh[] {
     const tilesByResource = new Map<number, number[]>();
     chunk.resources.forEach((resource, tile) => {
+      if (chunk.terrain[tile] === this.mountain && resource !== this.wood) return;
       const tiles = tilesByResource.get(resource);
       if (tiles) tiles.push(tile);
       else tilesByResource.set(resource, [tile]);
