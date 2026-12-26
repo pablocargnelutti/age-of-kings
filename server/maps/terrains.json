@@ -1,0 +1,7 @@
+[
+  { "id": "valley", "color": "#60B040", "elevation": 0.5 },
+  { "id": "snow", "color": "#FFFFFF", "elevation": 1 },
+  { "id": "mountain", "color": "#806040", "elevation": 4 },
+  { "id": "river", "color": "#40A0E0", "elevation": -0.5 },
+  { "id": "water", "color": "#2060C0", "elevation": -1 }
+]

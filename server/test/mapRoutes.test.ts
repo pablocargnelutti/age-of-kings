@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { test } from 'node:test';
+import { createHttpServer } from '../src/connections/http/httpServer.ts';
+import { loadMap } from '../src/game/map/mapLoader.ts';
+import type { MapChunk, MapSummary } from '../src/game/map/mapTypes.ts';
+
+const mapsDirectory = path.join(import.meta.dirname, '../maps');
+
+for (const mapId of ['map1', 'map2']) {
+  test(`the chunks of ${mapId} cover the whole map`, async () => {
+    const server = createHttpServer({ map: await loadMap(mapsDirectory, mapId) });
+    const summary = (await server.inject('/api/map')).json<MapSummary>();
+    let tiles = 0;
+
+    for (let chunkY = 0; chunkY * summary.chunkSize < summary.height; chunkY++) {
+      for (let chunkX = 0; chunkX * summary.chunkSize < summary.width; chunkX++) {
+        const response = await server.inject(`/api/map/chunks/${chunkX}/${chunkY}`);
+        const chunk = response.json<MapChunk>();
+        const size = chunk.width * chunk.height;
+        assert.equal(chunk.terrain.length, size);
+        assert.equal(chunk.resources.length, size);
+        assert.equal(chunk.elevation.length, size);
+        tiles += size;
+      }
+    }
+
+    assert.equal(tiles, summary.width * summary.height);
+    await server.close();
+  });
+}
+
+test('rejects chunks that do not exist', async () => {
+  const server = createHttpServer({ map: await loadMap(mapsDirectory, 'map1') });
+  assert.equal((await server.inject('/api/map/chunks/10/0')).statusCode, 404);
+  assert.equal((await server.inject('/api/map/chunks/-1/0')).statusCode, 404);
+  assert.equal((await server.inject('/api/map/chunks/a/0')).statusCode, 400);
+  await server.close();
+});

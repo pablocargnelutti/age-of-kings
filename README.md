@@ -1,0 +1,56 @@
+# Age of Kings
+
+An online multiplayer strategy game played in the browser.
+
+- `server/`: Node.js server. It owns the map and the rules of the game.
+- `web/`: browser client. Not created yet.
+
+## Run the server
+
+Requires Node.js 22.18 or newer, which runs TypeScript without a build step.
+
+```sh
+cd server
+npm install
+npm run dev
+```
+
+It listens on http://127.0.0.1:3000 and plays `map1`. Set `MAP_ID`, `HOST` or `PORT` to change that,
+for example `MAP_ID=map2 npm run dev`.
+
+| Request | Answer |
+|---|---|
+| `GET /api/map` | Name, size, terrains and resources of the map |
+| `GET /api/map/chunks/:chunkX/:chunkY` | Terrain, resources and elevation of 50 x 50 tiles |
+
+`npm test` runs the tests and `npm run typecheck` checks the types.
+
+## Server folders
+
+```
+server/
+  src/
+    main.ts        Starts everything
+    config/        Settings
+    connections/   How clients talk to the server. No game rules here
+    game/          Rules and state of the game. Knows nothing about connections
+      map/
+    users/         Accounts and sessions
+  maps/            One folder per map
+  test/
+```
+
+## Maps
+
+Each folder in `server/maps/` is a complete map. One pixel is one tile, and every image of a map has the same size.
+
+| File | Contents |
+|---|---|
+| `map.json` | Name, layer files and elevation range |
+| `terrain.png` | Kind of ground, with the colors of `maps/terrains.json` |
+| `resources.png` | What can be gathered, with the colors of `maps/resources.json` |
+| `elevation.png` | Optional. Grayscale: black is the lowest point and white the highest |
+
+Without `elevation.png`, each tile uses the elevation of its terrain. Colors are shared by all maps, so a color
+always means the same thing. Save images as PNG and paint without soft edges: the server refuses to start
+if a color is not on the list, and says which pixel has it.

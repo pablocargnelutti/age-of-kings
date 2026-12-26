@@ -1,0 +1,8 @@
+[
+  { "id": "none", "color": "#000000" },
+  { "id": "wood", "color": "#1F6B2E" },
+  { "id": "stone", "color": "#9A9A9A" },
+  { "id": "iron", "color": "#B0522D" },
+  { "id": "clay", "color": "#D08A4E" },
+  { "id": "furs", "color": "#6B4A34" }
+]

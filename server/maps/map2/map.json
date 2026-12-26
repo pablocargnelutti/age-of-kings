@@ -1,0 +1,7 @@
+{
+  "name": "Broken Isles",
+  "layers": {
+    "terrain": "terrain.png",
+    "resources": "resources.png"
+  }
+}

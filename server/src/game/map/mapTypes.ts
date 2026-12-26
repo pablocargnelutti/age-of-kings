@@ -1,0 +1,43 @@
+/** A kind of ground. Each one is painted with its own color in `terrain.png`. */
+export interface Terrain {
+  id: string;
+  color: string;
+  /** Elevation, in tiles, used by maps that have no `elevation.png`. */
+  elevation: number;
+}
+
+/** Something that can be gathered. Each one is painted with its own color in `resources.png`. */
+export interface Resource {
+  id: string;
+  color: string;
+}
+
+/** What a client needs to know before it asks for chunks. */
+export interface MapSummary {
+  id: string;
+  name: string;
+  /** Size in tiles. */
+  width: number;
+  height: number;
+  /** Tiles per chunk side. Chunks on the right and bottom edges can be smaller. */
+  chunkSize: number;
+  terrains: Terrain[];
+  resources: Resource[];
+}
+
+/**
+ * A rectangular piece of the map. The arrays hold one value per tile, row by row:
+ * the tile at (column, row) of the chunk is at index `row * width + column`.
+ */
+export interface MapChunk {
+  chunkX: number;
+  chunkY: number;
+  width: number;
+  height: number;
+  /** Positions in `MapSummary.terrains`. */
+  terrain: number[];
+  /** Positions in `MapSummary.resources`. */
+  resources: number[];
+  /** In tiles. Sea level is 0. */
+  elevation: number[];
+}
