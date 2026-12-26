@@ -1,22 +1,26 @@
 import * as THREE from 'three';
 import { fetchChunk, type MapSummary } from '../api/mapApi.ts';
-import { MapCamera } from './MapCamera.ts';
+import { GroundShape } from './GroundShape.ts';
+import type { MapAssets } from './mapAssets.ts';
+import { MapCamera, TO_CAMERA } from './MapCamera.ts';
 import { ResourceModels } from './resourceMeshes.ts';
-import { createTerrainMesh, disposeTerrainMesh } from './terrainMesh.ts';
+import { Sun } from './Sun.ts';
+import { createGround, type Ground } from './terrainMesh.ts';
 import { chunkKey, TileStore } from './TileStore.ts';
+import { Water } from './Water.ts';
 
-const SEA_LEVEL = -0.12;
-const SEA_SIZE = 4000;
 const RETRY_DELAY_MS = 3000;
 
 interface DrawnChunk {
-  terrain: THREE.Mesh;
+  ground: Ground;
+  water: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   resources: THREE.InstancedMesh[];
 }
 
 export interface MapSceneOptions {
   container: HTMLElement;
   map: MapSummary;
+  assets: MapAssets;
   /** Called with `false` when a piece of the map cannot be loaded, and with `true` when it works again. */
   onConnectionChange: (connected: boolean) => void;
 }
@@ -31,7 +35,8 @@ export class MapScene {
   private readonly mapCamera: MapCamera;
   private readonly store: TileStore;
   private readonly resourceModels: ResourceModels;
-  private readonly sea: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private readonly sun = new Sun();
+  private readonly water: Water;
   private readonly drawnChunks = new Map<string, DrawnChunk>();
   private readonly requestedChunks = new Set<string>();
   private readonly resizeObserver: ResizeObserver;
@@ -39,31 +44,36 @@ export class MapScene {
   private readonly options: MapSceneOptions;
   private retryTimer: number | undefined;
   private viewChanged = true;
-  private needsRender = true;
+  private chunksChanged = true;
 
   constructor(options: MapSceneOptions) {
     this.options = options;
-    const { container, map } = options;
+    const { container, map, assets } = options;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = false;
     container.append(this.renderer.domElement);
 
     this.store = new TileStore(map);
-    this.resourceModels = new ResourceModels(this.store);
+    this.resourceModels = new ResourceModels(this.store, assets);
     this.mapCamera = new MapCamera(map, this.renderer.domElement, () => this.handleViewChange());
 
-    this.scene.background = new THREE.Color('#1d568c');
-    this.scene.add(new THREE.HemisphereLight('#dcecff', '#8a7a5c', 1.55));
-    const sun = new THREE.DirectionalLight('#fff0d2', 2.5);
-    sun.position.set(-1, 1.35, -0.75);
-    this.scene.add(sun);
-    this.sea = createSea(map);
-    this.scene.add(this.sea);
+    this.water = new Water({
+      map,
+      waterNormal: assets.waterNormal,
+      toSun: this.sun.direction,
+      toCamera: TO_CAMERA,
+    });
+    this.scene.add(new THREE.HemisphereLight('#b9d3f5', '#6b6048', 1.5));
+    this.scene.add(this.sun.light, this.sun.light.target, this.water.openSea);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
     this.resize();
-    this.renderer.setAnimationLoop(() => this.update());
+    this.renderer.setAnimationLoop((milliseconds) => this.update(milliseconds / 1000));
   }
 
   dispose(): void {
@@ -74,27 +84,28 @@ export class MapScene {
     this.mapCamera.dispose();
     for (const key of [...this.drawnChunks.keys()]) this.removeChunk(key);
     this.resourceModels.dispose();
-    this.sea.geometry.dispose();
-    this.sea.material.dispose();
+    this.water.dispose();
+    this.sun.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
 
-  private update(): void {
+  private update(seconds: number): void {
     this.mapCamera.update();
     if (this.viewChanged) {
       this.viewChanged = false;
       this.updateChunks();
+      if (this.sun.follow(this.mapCamera.visibleArea(), this.chunksChanged)) {
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+      this.chunksChanged = false;
     }
-    if (this.needsRender) {
-      this.needsRender = false;
-      this.renderer.render(this.scene, this.mapCamera.camera);
-    }
+    this.water.update(seconds);
+    this.renderer.render(this.scene, this.mapCamera.camera);
   }
 
   private handleViewChange(): void {
     this.viewChanged = true;
-    this.needsRender = true;
   }
 
   private resize(): void {
@@ -162,29 +173,24 @@ export class MapScene {
     const chunk = this.store.get(chunkX, chunkY);
     if (!chunk || this.drawnChunks.has(key) || !this.store.canDraw(chunkX, chunkY)) return;
 
-    const terrain = createTerrainMesh(this.store, chunk);
-    const resources = this.resourceModels.createMeshes(chunk);
-    this.scene.add(terrain, ...resources);
-    this.drawnChunks.set(key, { terrain, resources });
-    this.needsRender = true;
+    const { assets } = this.options;
+    const shape = new GroundShape(this.store, assets.relief, chunk);
+    const ground = createGround(this.store, assets, chunk, shape);
+    const water = this.water.createMesh(ground);
+    const resources = this.resourceModels.createMeshes(chunk, shape);
+    this.scene.add(ground.mesh, water, ...resources);
+    this.drawnChunks.set(key, { ground, water, resources });
+    this.chunksChanged = true;
   }
 
   private removeChunk(key: string): void {
     const drawn = this.drawnChunks.get(key);
     if (!drawn) return;
-    this.scene.remove(drawn.terrain, ...drawn.resources);
-    disposeTerrainMesh(drawn.terrain);
+    this.scene.remove(drawn.ground.mesh, drawn.water, ...drawn.resources);
+    drawn.ground.dispose();
+    drawn.water.material.dispose();
     for (const mesh of drawn.resources) mesh.dispose();
     this.drawnChunks.delete(key);
-    this.needsRender = true;
+    this.chunksChanged = true;
   }
-}
-
-function createSea(map: MapSummary) {
-  const sea = new THREE.Mesh(
-    new THREE.PlaneGeometry(map.width + SEA_SIZE, map.height + SEA_SIZE).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: '#2f7fb8', transparent: true, opacity: 0.78 }),
-  );
-  sea.position.set(map.width / 2, SEA_LEVEL, map.height / 2);
-  return sea;
 }

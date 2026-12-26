@@ -37,32 +37,12 @@ export class TileStore {
     return chunk.terrain[index]!;
   }
 
-  /** Elevation of a tile corner: the average of the four tiles that touch it. */
-  cornerElevation(x: number, y: number): number {
-    return (
-      (this.tileElevation(x - 1, y - 1) +
-        this.tileElevation(x, y - 1) +
-        this.tileElevation(x - 1, y) +
-        this.tileElevation(x, y)) /
-      4
-    );
+  resourceAt(x: number, y: number): number {
+    const { chunk, index } = this.locate(x, y);
+    return chunk.resources[index]!;
   }
 
-  /** Elevation of any point of the ground. */
   elevationAt(x: number, y: number): number {
-    const column = Math.floor(x);
-    const row = Math.floor(y);
-    const right = x - column;
-    const down = y - row;
-    const top =
-      this.cornerElevation(column, row) * (1 - right) + this.cornerElevation(column + 1, row) * right;
-    const bottom =
-      this.cornerElevation(column, row + 1) * (1 - right) +
-      this.cornerElevation(column + 1, row + 1) * right;
-    return top * (1 - down) + bottom * down;
-  }
-
-  private tileElevation(x: number, y: number): number {
     const { chunk, index } = this.locate(x, y);
     return chunk.elevation[index]!;
   }

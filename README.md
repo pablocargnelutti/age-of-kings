@@ -55,12 +55,25 @@ web/
   src/
     main.tsx       Starts the page
     api/           Requests to the server
+    assets/        Photos, relief and models. CREDITS.md says where they come from
     map/           The 3D map, with three.js. Knows nothing about React
     ui/            The interface, with React
   test/
 ```
 
 The browser asks only for the chunks around the view.
+
+Files that decide how the map looks, in `web/src/map/`:
+
+| File | What it decides |
+|---|---|
+| `GroundShape.ts` | Shape of the ground: hills, and real mountain relief on the `mountain` tiles |
+| `groundMaterial.ts` | Where there is grass, bare earth, rock, snow or sand, and how they mix |
+| `Water.ts` | Waves, depth and foam |
+| `Sun.ts` | Sunlight and shadows |
+| `resourceMeshes.ts` | Trees and rocks |
+
+The hills and the mountain relief are only visual. The rules of the game use the tiles and elevations of the server.
 
 ## Maps
 

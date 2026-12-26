@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import type { MapSummary } from '../api/mapApi.ts';
+import { highestGround } from './GroundShape.ts';
 
 /** Zoom limits, in screen pixels per tile. */
 const MIN_ZOOM = 20;
@@ -15,6 +16,9 @@ const DIRECTION = new THREE.Vector3().setFromSphericalCoords(
   Math.PI / 2 - ISOMETRIC_TILT,
   Math.PI / 4,
 );
+
+/** Direction from any point of the map to the camera. */
+export const TO_CAMERA = DIRECTION.clone().normalize();
 
 /** Area of the map in tiles. */
 export interface Area {
@@ -71,7 +75,7 @@ export class MapCamera {
 
     for (const [screenX, screenY] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
       const corner = new THREE.Vector3(screenX, screenY, -1).unproject(this.camera);
-      for (const elevation of [0, this.map.maxElevation]) {
+      for (const elevation of [0, highestGround(this.map.maxElevation)]) {
         const point = corner.clone().addScaledVector(forward, (elevation - corner.y) / forward.y);
         area.left = Math.min(area.left, point.x);
         area.right = Math.max(area.right, point.x);
