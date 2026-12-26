@@ -1,0 +1,53 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  color: #fff;
+  background: #1d568c;
+}
+
+.map {
+  position: fixed;
+  inset: 0;
+  cursor: grab;
+}
+
+.map:active {
+  cursor: grabbing;
+}
+
+.map canvas {
+  display: block;
+}
+
+.map-name,
+.connection {
+  position: fixed;
+  left: 16px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgb(20 30 40 / 75%);
+  pointer-events: none;
+}
+
+.map-name {
+  top: 16px;
+  font-size: 1rem;
+}
+
+.connection {
+  bottom: 16px;
+}
+
+.message {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  height: 100dvh;
+}
+
+button {
+  padding: 8px 16px;
+  font: inherit;
+  cursor: pointer;
+}

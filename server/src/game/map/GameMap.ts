@@ -23,17 +23,28 @@ export class GameMap {
   readonly width: number;
   readonly height: number;
   private readonly data: GameMapData;
+  private readonly maxElevation: number;
 
   constructor(data: GameMapData) {
     this.id = data.id;
     this.width = data.width;
     this.height = data.height;
     this.data = data;
+    this.maxElevation = data.elevationLayer.reduce((highest, value) => Math.max(highest, value), 0);
   }
 
   getSummary(): MapSummary {
     const { id, name, width, height, terrains, resources } = this.data;
-    return { id, name, width, height, chunkSize: CHUNK_SIZE, terrains, resources };
+    return {
+      id,
+      name,
+      width,
+      height,
+      chunkSize: CHUNK_SIZE,
+      maxElevation: this.maxElevation,
+      terrains,
+      resources,
+    };
   }
 
   /** Returns `undefined` when the chunk is outside the map. */

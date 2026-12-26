@@ -21,6 +21,8 @@ export interface MapSummary {
   height: number;
   /** Tiles per chunk side. Chunks on the right and bottom edges can be smaller. */
   chunkSize: number;
+  /** Highest point of the map, in tiles. */
+  maxElevation: number;
   terrains: Terrain[];
   resources: Resource[];
 }

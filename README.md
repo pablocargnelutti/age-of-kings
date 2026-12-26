@@ -3,11 +3,11 @@
 An online multiplayer strategy game played in the browser.
 
 - `server/`: Node.js server. It owns the map and the rules of the game.
-- `web/`: browser client. Not created yet.
+- `web/`: browser client, with Vite and React. three.js draws the map.
 
-## Run the server
+## Run the game
 
-Requires Node.js 22.18 or newer, which runs TypeScript without a build step.
+Requires Node.js 22.18 or newer, which runs TypeScript without a build step. Use one terminal for each part:
 
 ```sh
 cd server
@@ -15,7 +15,15 @@ npm install
 npm run dev
 ```
 
-It listens on http://127.0.0.1:3000 and plays `map1`. Set `MAP_ID`, `HOST` or `PORT` to change that,
+```sh
+cd web
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173. Drag to move the map, and use the wheel or two fingers to zoom.
+
+The server listens on http://127.0.0.1:3000 and plays `map1`. Set `MAP_ID`, `HOST` or `PORT` to change that,
 for example `MAP_ID=map2 npm run dev`.
 
 | Request | Answer |
@@ -23,7 +31,7 @@ for example `MAP_ID=map2 npm run dev`.
 | `GET /api/map` | Name, size, terrains and resources of the map |
 | `GET /api/map/chunks/:chunkX/:chunkY` | Terrain, resources and elevation of 50 x 50 tiles |
 
-`npm test` runs the tests and `npm run typecheck` checks the types.
+In both folders, `npm test` runs the tests and `npm run typecheck` checks the types.
 
 ## Server folders
 
@@ -39,6 +47,20 @@ server/
   maps/            One folder per map
   test/
 ```
+
+## Web folders
+
+```
+web/
+  src/
+    main.tsx       Starts the page
+    api/           Requests to the server
+    map/           The 3D map, with three.js. Knows nothing about React
+    ui/            The interface, with React
+  test/
+```
+
+The browser asks only for the chunks around the view.
 
 ## Maps
 
