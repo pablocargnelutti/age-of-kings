@@ -85,7 +85,7 @@ function repeat<T extends THREE.Texture>(texture: T): T {
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
-  // Enough for the angle of the camera, which never changes.
+  // Enough for the angle of the camera, which is always just as tilted.
   texture.anisotropy = 2;
   texture.needsUpdate = true;
   return texture;

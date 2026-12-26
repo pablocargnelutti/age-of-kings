@@ -29,7 +29,12 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173. Drag to move the map, and use the wheel or two fingers to zoom.
+Then open http://localhost:5173. Controls of the map:
+
+- Drag to move it, and use the wheel or two fingers to zoom.
+- Turn it a quarter with the two round arrows, or with the keys Q and E.
+- Tap a tile to see what it is. Tiles that nobody can cross do not answer.
+- Tap the minimap to go to that place. Its white frame is what the screen shows.
 
 The server listens on http://127.0.0.1:3000 and plays `map1`. Set `MAP_ID`, `HOST` or `PORT` to change that,
 for example `MAP_ID=map2 npm run dev`.
@@ -37,6 +42,7 @@ for example `MAP_ID=map2 npm run dev`.
 | Request | Answer |
 |---|---|
 | `GET /api/map` | Name, size, terrains, passabilities and resources of the map |
+| `GET /api/map/overview` | Terrain and passability of the whole map, reduced to 256 tiles per side at most |
 | `GET /api/map/chunks/:chunkX/:chunkY` | Terrain, passability, resources and elevation of 50 x 50 tiles |
 
 In both folders, `npm test` runs the tests and `npm run typecheck` checks the types.
@@ -88,8 +94,8 @@ The ground follows `passability.png`, so what players see is what they can cross
 
 - Water is drawn only where ships can cross.
 - Rock is drawn only where nobody can cross, and mountains rise only there.
-- A pass through a mountain is a low and gentle path of earth and gravel. The mountain in front of it is lower,
-  so that it does not hide the pass from the camera.
+- A pass through a mountain is a low and gentle path of earth and gravel. The mountain around it is lower,
+  so that it does not hide the pass from any of the four sides of the view.
 
 The exact heights are only visual. The rules of the game use the tiles of the server.
 

@@ -1,10 +1,21 @@
-import type { MapChunk, MapSummary } from '../../../server/src/game/map/mapTypes.ts';
+import type { MapChunk, MapOverview, MapSummary } from '../../../server/src/game/map/mapTypes.ts';
 
 // The server owns these types. Importing them keeps both sides in step.
-export type { MapChunk, MapSummary, Resource, Terrain } from '../../../server/src/game/map/mapTypes.ts';
+export type {
+  MapChunk,
+  MapOverview,
+  MapSummary,
+  Passability,
+  Resource,
+  Terrain,
+} from '../../../server/src/game/map/mapTypes.ts';
 
 export function fetchMapSummary(signal: AbortSignal): Promise<MapSummary> {
   return getJson('/api/map', signal);
+}
+
+export function fetchMapOverview(signal: AbortSignal): Promise<MapOverview> {
+  return getJson('/api/map/overview', signal);
 }
 
 export function fetchChunk(chunkX: number, chunkY: number, signal: AbortSignal): Promise<MapChunk> {

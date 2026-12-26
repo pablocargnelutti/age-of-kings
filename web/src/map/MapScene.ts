@@ -1,14 +1,24 @@
 import * as THREE from 'three';
-import { fetchChunk, type MapSummary } from '../api/mapApi.ts';
+import {
+  fetchChunk,
+  type MapOverview,
+  type MapSummary,
+  type Passability,
+  type Terrain,
+} from '../api/mapApi.ts';
 import { FrameCounter } from './FrameCounter.ts';
 import { GroundCalculator } from './GroundCalculator.ts';
-import { GroundShape } from './GroundShape.ts';
+import { GroundShape, highestGround, isBlocked } from './GroundShape.ts';
 import type { GroundAnswer } from './groundWorkerMessages.ts';
+import { findGround } from './groundPicker.ts';
 import type { MapAssets } from './mapAssets.ts';
-import { MapCamera, TO_CAMERA } from './MapCamera.ts';
+import { MapCamera } from './MapCamera.ts';
+import { Minimap } from './Minimap.ts';
 import { ResourceModels } from './resourceMeshes.ts';
 import { Sun } from './Sun.ts';
+import { TapListener } from './TapListener.ts';
 import { createGround, type Ground } from './terrainMesh.ts';
+import { TileMarker } from './TileMarker.ts';
 import { chunkKey, TileStore } from './TileStore.ts';
 import { Water } from './Water.ts';
 
@@ -19,18 +29,32 @@ const CALM_FRAME_TIME = 1 / 30;
 const SHADOW_DELAY = 0.25;
 
 interface DrawnChunk {
+  shape: GroundShape;
   ground: Ground;
   /** Dry chunks have none. */
   water: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | undefined;
   resources: THREE.InstancedMesh[];
 }
 
+/** A tile that the player selected. */
+export interface Tile {
+  x: number;
+  y: number;
+  terrain: Terrain;
+  passability: Passability;
+}
+
 export interface MapSceneOptions {
   container: HTMLElement;
+  /** Where the minimap is drawn. Its size on the page decides the size of the minimap. */
+  minimap: HTMLCanvasElement;
   map: MapSummary;
+  overview: MapOverview;
   assets: MapAssets;
   /** Called with `false` when a piece of the map cannot be loaded, and with `true` when it works again. */
   onConnectionChange: (connected: boolean) => void;
+  /** Called when the player taps a tile that can be crossed. The others do not answer. */
+  onTileSelect: (tile: Tile) => void;
 }
 
 /**
@@ -41,6 +65,9 @@ export class MapScene {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly mapCamera: MapCamera;
+  private readonly minimap: Minimap;
+  private readonly tapListener: TapListener;
+  private readonly tileMarker = new TileMarker();
   private readonly store: TileStore;
   private readonly groundCalculator: GroundCalculator;
   private readonly resourceModels: ResourceModels;
@@ -56,6 +83,7 @@ export class MapScene {
   private readonly chunksInView = new Set<string>();
   /** The camera moved, or a chunk arrived from the server. */
   private viewChanged = true;
+  private markerChanged = false;
   /** The ground changed and the shadows do not show it yet. */
   private shadowsAreOld = true;
   private lastShadows = 0;
@@ -64,7 +92,7 @@ export class MapScene {
 
   constructor(options: MapSceneOptions) {
     this.options = options;
-    const { container, map, assets } = options;
+    const { container, map, overview, assets } = options;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -77,15 +105,17 @@ export class MapScene {
     this.groundCalculator = new GroundCalculator(map, assets.relief);
     this.resourceModels = new ResourceModels(this.store, assets);
     this.mapCamera = new MapCamera(map, this.renderer.domElement, () => this.handleViewChange());
+    this.minimap = new Minimap(options.minimap, map, overview, (x, y) => this.mapCamera.moveTo(x, y));
+    this.tapListener = new TapListener(this.renderer.domElement, (x, y) => this.selectTileAt(x, y));
 
     this.water = new Water({
       map,
       waterNormal: assets.waterNormal,
       toSun: this.sun.direction,
-      toCamera: TO_CAMERA,
+      toCamera: this.mapCamera.toCamera,
     });
     this.scene.add(new THREE.HemisphereLight('#b9d3f5', '#6b6048', 1.5));
-    this.scene.add(this.sun.light, this.sun.light.target, this.water.openSea);
+    this.scene.add(this.sun.light, this.sun.light.target, this.water.openSea, this.tileMarker.mesh);
 
     if (FrameCounter.isWanted()) this.frameCounter = new FrameCounter(container);
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -99,7 +129,10 @@ export class MapScene {
     this.abortController.abort();
     window.clearTimeout(this.retryTimer);
     this.resizeObserver.disconnect();
+    this.tapListener.dispose();
+    this.minimap.dispose();
     this.mapCamera.dispose();
+    this.tileMarker.dispose();
     for (const key of [...this.drawnChunks.keys()]) this.removeChunk(key);
     this.groundCalculator.dispose();
     this.resourceModels.dispose();
@@ -110,20 +143,32 @@ export class MapScene {
     this.renderer.domElement.remove();
   }
 
+  /** Turns the view a quarter: 1 turns the map clockwise on the screen, and -1 the other way. */
+  turn(direction: 1 | -1): void {
+    this.mapCamera.turn(direction);
+  }
+
+  clearSelection(): void {
+    this.tileMarker.hide();
+    this.markerChanged = true;
+  }
+
   /** Draws a frame only if something changed since the last one. */
   private update(seconds: number): void {
-    this.mapCamera.update();
-    const { viewChanged } = this;
+    this.mapCamera.update(seconds);
+    const { viewChanged, markerChanged } = this;
+    this.markerChanged = false;
     if (viewChanged) {
       this.viewChanged = false;
       this.updateChunks();
+      this.minimap.draw(this.mapCamera.view());
     }
     const groundChanged = this.drawNextChunk();
     if (viewChanged || groundChanged) this.waterInView = this.isWaterInView();
 
     const shadowsChanged = this.updateShadows(seconds);
     const waterMoves = this.waterInView && seconds - this.lastFrame > CALM_FRAME_TIME * 0.9;
-    const draw = viewChanged || groundChanged || shadowsChanged || waterMoves;
+    const draw = viewChanged || groundChanged || shadowsChanged || markerChanged || waterMoves;
     this.frameCounter?.update(seconds, draw, viewChanged);
     if (!draw) return;
 
@@ -153,11 +198,40 @@ export class MapScene {
     this.viewChanged = true;
   }
 
+  private selectTileAt(screenX: number, screenY: number): void {
+    const heightAt = (x: number, y: number) => this.heightAt(x, y);
+    const highest = highestGround(this.store.map.maxElevation);
+    const point = findGround(this.mapCamera.rayThrough(screenX, screenY), highest, heightAt);
+    if (!point) return;
+
+    const x = Math.floor(point.x);
+    const y = Math.floor(point.z);
+    if (isBlocked(this.store, x, y)) return;
+
+    const { terrains, passabilities } = this.store.map;
+    this.tileMarker.show(x, y, heightAt);
+    this.markerChanged = true;
+    this.options.onTileSelect({
+      x,
+      y,
+      terrain: terrains[this.store.terrainAt(x, y)]!,
+      passability: passabilities[this.store.passabilityAt(x, y)]!,
+    });
+  }
+
+  /** Height of the ground at any point of the map, if it is drawn. */
+  private heightAt(x: number, y: number): number | undefined {
+    const { chunkSize } = this.store.map;
+    const key = chunkKey(Math.floor(x / chunkSize), Math.floor(y / chunkSize));
+    return this.drawnChunks.get(key)?.shape.heightAt(x, y);
+  }
+
   private resize(): void {
     const { clientWidth, clientHeight } = this.options.container;
     if (clientWidth === 0 || clientHeight === 0) return;
     this.renderer.setSize(clientWidth, clientHeight);
     this.mapCamera.resize(clientWidth, clientHeight);
+    this.minimap.resize();
     this.handleViewChange();
   }
 
@@ -234,10 +308,11 @@ export class MapScene {
     const chunk = this.store.get(chunkX, chunkY)!;
     const ground = createGround(this.options.assets, data, chunk);
     const water = data.wetArea && this.water.createMesh(ground, data.wetArea);
-    const resources = this.resourceModels.createMeshes(chunk, new GroundShape(data.shape));
+    const shape = new GroundShape(data.shape);
+    const resources = this.resourceModels.createMeshes(chunk, shape);
     this.scene.add(ground.mesh, ...resources);
     if (water) this.scene.add(water);
-    this.drawnChunks.set(chunkKey(chunkX, chunkY), { ground, water, resources });
+    this.drawnChunks.set(chunkKey(chunkX, chunkY), { shape, ground, water, resources });
     this.shadowsAreOld = true;
   }
 

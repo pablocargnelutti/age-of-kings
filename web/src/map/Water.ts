@@ -82,7 +82,7 @@ const FRAGMENT_SHADER = /* glsl */ `
 export interface WaterOptions {
   map: MapSummary;
   waterNormal: THREE.Texture;
-  /** Directions from the water. */
+  /** Directions from the water. `toCamera` can change later: the water follows it. */
   toSun: THREE.Vector3;
   toCamera: THREE.Vector3;
 }
