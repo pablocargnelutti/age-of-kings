@@ -1,0 +1,255 @@
+import * as THREE from 'three';
+import { fetchChunk, type MapSummary } from '../api/mapApi.ts';
+import { FrameCounter } from './FrameCounter.ts';
+import { GroundCalculator } from './GroundCalculator.ts';
+import { GroundShape } from './GroundShape.ts';
+import type { GroundAnswer } from './groundWorkerMessages.ts';
+import type { MapAssets } from './mapAssets.ts';
+import { MapCamera, TO_CAMERA } from './MapCamera.ts';
+import { ResourceModels } from './resourceMeshes.ts';
+import { Sun } from './Sun.ts';
+import { createGround, type Ground } from './terrainMesh.ts';
+import { chunkKey, TileStore } from './TileStore.ts';
+import { Water } from './Water.ts';
+
+const RETRY_DELAY_MS = 3000;
+/** Seconds between two frames when only the water moves. */
+const CALM_FRAME_TIME = 1 / 30;
+/** Longest time, in seconds, that new ground waits for its shadows while more ground arrives. */
+const SHADOW_DELAY = 0.25;
+
+interface DrawnChunk {
+  ground: Ground;
+  /** Dry chunks have none. */
+  water: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | undefined;
+  resources: THREE.InstancedMesh[];
+}
+
+export interface MapSceneOptions {
+  container: HTMLElement;
+  map: MapSummary;
+  assets: MapAssets;
+  /** Called with `false` when a piece of the map cannot be loaded, and with `true` when it works again. */
+  onConnectionChange: (connected: boolean) => void;
+}
+
+/**
+ * Draws the map in 3D inside `container`. It asks the server only for the chunks around the
+ * view, and removes from the scene the ones that are left behind.
+ */
+export class MapScene {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly mapCamera: MapCamera;
+  private readonly store: TileStore;
+  private readonly groundCalculator: GroundCalculator;
+  private readonly resourceModels: ResourceModels;
+  private readonly sun = new Sun();
+  private readonly water: Water;
+  private readonly drawnChunks = new Map<string, DrawnChunk>();
+  private readonly requestedChunks = new Set<string>();
+  private readonly frameCounter: FrameCounter | undefined;
+  private readonly resizeObserver: ResizeObserver;
+  private readonly abortController = new AbortController();
+  private readonly options: MapSceneOptions;
+  private retryTimer: number | undefined;
+  private readonly chunksInView = new Set<string>();
+  /** The camera moved, or a chunk arrived from the server. */
+  private viewChanged = true;
+  /** The ground changed and the shadows do not show it yet. */
+  private shadowsAreOld = true;
+  private lastShadows = 0;
+  private lastFrame = 0;
+  private waterInView = true;
+
+  constructor(options: MapSceneOptions) {
+    this.options = options;
+    const { container, map, assets } = options;
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = false;
+    container.append(this.renderer.domElement);
+
+    this.store = new TileStore(map);
+    this.groundCalculator = new GroundCalculator(map, assets.relief);
+    this.resourceModels = new ResourceModels(this.store, assets);
+    this.mapCamera = new MapCamera(map, this.renderer.domElement, () => this.handleViewChange());
+
+    this.water = new Water({
+      map,
+      waterNormal: assets.waterNormal,
+      toSun: this.sun.direction,
+      toCamera: TO_CAMERA,
+    });
+    this.scene.add(new THREE.HemisphereLight('#b9d3f5', '#6b6048', 1.5));
+    this.scene.add(this.sun.light, this.sun.light.target, this.water.openSea);
+
+    if (FrameCounter.isWanted()) this.frameCounter = new FrameCounter(container);
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(container);
+    this.resize();
+    this.renderer.setAnimationLoop((milliseconds) => this.update(milliseconds / 1000));
+  }
+
+  dispose(): void {
+    this.renderer.setAnimationLoop(null);
+    this.abortController.abort();
+    window.clearTimeout(this.retryTimer);
+    this.resizeObserver.disconnect();
+    this.mapCamera.dispose();
+    for (const key of [...this.drawnChunks.keys()]) this.removeChunk(key);
+    this.groundCalculator.dispose();
+    this.resourceModels.dispose();
+    this.water.dispose();
+    this.frameCounter?.dispose();
+    this.sun.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+  }
+
+  /** Draws a frame only if something changed since the last one. */
+  private update(seconds: number): void {
+    this.mapCamera.update();
+    const { viewChanged } = this;
+    if (viewChanged) {
+      this.viewChanged = false;
+      this.updateChunks();
+    }
+    const groundChanged = this.drawNextChunk();
+    if (viewChanged || groundChanged) this.waterInView = this.isWaterInView();
+
+    const shadowsChanged = this.updateShadows(seconds);
+    const waterMoves = this.waterInView && seconds - this.lastFrame > CALM_FRAME_TIME * 0.9;
+    const draw = viewChanged || groundChanged || shadowsChanged || waterMoves;
+    this.frameCounter?.update(seconds, draw, viewChanged);
+    if (!draw) return;
+
+    this.lastFrame = seconds;
+    this.water.update(seconds);
+    this.renderer.render(this.scene, this.mapCamera.camera);
+  }
+
+  private updateShadows(seconds: number): boolean {
+    // Several chunks tend to arrive together, and drawing the shadows once is enough for all.
+    const groundIsReady = !this.groundCalculator.isBusy || seconds - this.lastShadows > SHADOW_DELAY;
+    const redraw = this.shadowsAreOld && groundIsReady;
+    if (!this.sun.follow(this.mapCamera.visibleArea(), redraw)) return false;
+    this.shadowsAreOld = false;
+    this.lastShadows = seconds;
+    this.renderer.shadowMap.needsUpdate = true;
+    return true;
+  }
+
+  private isWaterInView(): boolean {
+    if (this.mapCamera.seesBeyondMap()) return true;
+    const waters = [...this.drawnChunks.values()].flatMap(({ water }) => water ?? []);
+    return this.mapCamera.seesAny(waters);
+  }
+
+  private handleViewChange(): void {
+    this.viewChanged = true;
+  }
+
+  private resize(): void {
+    const { clientWidth, clientHeight } = this.options.container;
+    if (clientWidth === 0 || clientHeight === 0) return;
+    this.renderer.setSize(clientWidth, clientHeight);
+    this.mapCamera.resize(clientWidth, clientHeight);
+    this.handleViewChange();
+  }
+
+  /** Requests and draws the chunks in view, and removes the rest from the scene. */
+  private updateChunks(): void {
+    const { chunkSize } = this.store.map;
+    const area = this.mapCamera.visibleArea();
+    const left = Math.floor(area.left / chunkSize);
+    const right = Math.floor(area.right / chunkSize);
+    const top = Math.floor(area.top / chunkSize);
+    const bottom = Math.floor(area.bottom / chunkSize);
+
+    // One more on each side, because a chunk is drawn only when its neighbors are loaded.
+    for (let chunkY = top - 1; chunkY <= bottom + 1; chunkY++) {
+      for (let chunkX = left - 1; chunkX <= right + 1; chunkX++) {
+        if (this.store.isInsideMap(chunkX, chunkY)) void this.requestChunk(chunkX, chunkY);
+      }
+    }
+
+    this.chunksInView.clear();
+    for (let chunkY = top; chunkY <= bottom; chunkY++) {
+      for (let chunkX = left; chunkX <= right; chunkX++) {
+        if (!this.store.isInsideMap(chunkX, chunkY)) continue;
+        const key = chunkKey(chunkX, chunkY);
+        this.chunksInView.add(key);
+        if (!this.drawnChunks.has(key) && this.store.canDraw(chunkX, chunkY)) {
+          this.groundCalculator.request(chunkX, chunkY);
+        }
+      }
+    }
+    for (const key of [...this.drawnChunks.keys()]) {
+      if (!this.chunksInView.has(key)) this.removeChunk(key);
+    }
+  }
+
+  private async requestChunk(chunkX: number, chunkY: number): Promise<void> {
+    const key = chunkKey(chunkX, chunkY);
+    if (this.requestedChunks.has(key)) return;
+    this.requestedChunks.add(key);
+
+    const { signal } = this.abortController;
+    try {
+      const chunk = await fetchChunk(chunkX, chunkY, signal);
+      if (signal.aborted) return;
+      this.store.add(chunk);
+      this.groundCalculator.add(chunk);
+      this.options.onConnectionChange(true);
+      this.viewChanged = true;
+    } catch (error) {
+      if (signal.aborted) return;
+      console.error(error);
+      this.options.onConnectionChange(false);
+      window.setTimeout(() => this.requestedChunks.delete(key), RETRY_DELAY_MS);
+      window.clearTimeout(this.retryTimer);
+      this.retryTimer = window.setTimeout(() => {
+        this.viewChanged = true;
+      }, RETRY_DELAY_MS);
+    }
+  }
+
+  /** Adds at most one chunk to the scene, to share the work between frames. */
+  private drawNextChunk(): boolean {
+    let answer = this.groundCalculator.take();
+    // The camera may have moved away while the ground was being calculated.
+    while (answer && !this.chunksInView.has(chunkKey(answer.chunkX, answer.chunkY))) {
+      answer = this.groundCalculator.take();
+    }
+    if (!answer) return false;
+    this.drawChunk(answer);
+    return true;
+  }
+
+  private drawChunk({ chunkX, chunkY, data }: GroundAnswer): void {
+    const chunk = this.store.get(chunkX, chunkY)!;
+    const ground = createGround(this.options.assets, data, chunk);
+    const water = data.wetArea && this.water.createMesh(ground, data.wetArea);
+    const resources = this.resourceModels.createMeshes(chunk, new GroundShape(data.shape));
+    this.scene.add(ground.mesh, ...resources);
+    if (water) this.scene.add(water);
+    this.drawnChunks.set(chunkKey(chunkX, chunkY), { ground, water, resources });
+    this.shadowsAreOld = true;
+  }
+
+  private removeChunk(key: string): void {
+    const drawn = this.drawnChunks.get(key);
+    if (!drawn) return;
+    this.scene.remove(drawn.ground.mesh, ...drawn.resources);
+    if (drawn.water) this.scene.remove(drawn.water);
+    drawn.ground.dispose();
+    drawn.water?.material.dispose();
+    for (const mesh of drawn.resources) mesh.dispose();
+    this.drawnChunks.delete(key);
+    this.shadowsAreOld = true;
+  }
+}
