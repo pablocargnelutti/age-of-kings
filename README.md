@@ -5,6 +5,8 @@ An online multiplayer strategy game played in the browser.
 - `server/`: Node.js server. It owns the map and the rules of the game.
 - `web/`: browser client, with Vite and React. three.js draws the map.
 
+[docs/architecture.md](docs/architecture.md), in Spanish, says where each part of the code goes and why. Read it before adding code.
+
 ## Run the game
 
 Requires Node.js 22.18 or newer, which runs TypeScript without a build step. To start the server and the web client together:
