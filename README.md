@@ -7,7 +7,15 @@ An online multiplayer strategy game played in the browser.
 
 ## Run the game
 
-Requires Node.js 22.18 or newer, which runs TypeScript without a build step. Use one terminal for each part:
+Requires Node.js 22.18 or newer, which runs TypeScript without a build step. To start the server and the web client together:
+
+```sh
+node start.mjs
+```
+
+The first time, it also installs the dependencies. Ctrl+C stops both.
+
+To start them separately, use one terminal for each part:
 
 ```sh
 cd server
