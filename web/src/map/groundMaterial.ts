@@ -83,12 +83,11 @@ const GROUND_COLOR = /* glsl */ `
     if (sides.z > 0.0) rock += readPhoto(ROCK, vMapPosition.xy, ROCK_SCALE, detail) * sides.z;
 
     // What covers each place depends on the terrain of the tile, the slope and the height.
-    float mountain = cover.y;
+    // Rock always means that nobody can cross, so it covers all the mountain and nothing else.
     float rockDetail = brightness(rock) - 0.2;
+    float mountain = smoothstep(0.38, 0.62, cover.y + rockDetail * 0.4);
     float steepness = 1.0 - groundNormal.y;
-    float bare = smoothstep(0.10, 0.24, steepness + rockDetail * 0.25 + spots * 0.03);
-    bare = max(bare, smoothstep(6.0, 9.0, height + spots * 2.0));
-    bare = max(bare * mountain, smoothstep(0.30, 0.45, steepness));
+    float bare = mountain;
     float snowLine = smoothstep(10.5, 13.5, height + spots * 2.0 + prominence * 1.5);
     float snowGrip = 1.0 - smoothstep(0.30, 0.52, steepness + rockDetail * 0.5);
     float mountainSnow = snowLine * snowGrip * mountain;
@@ -151,7 +150,7 @@ const GROUND_NORMAL = /* glsl */ `
 export interface ChunkTextures {
   /** Direction the ground faces (x and z), how much it stands out from its surroundings, and height. */
   shape: THREE.Texture;
-  /** How much snow, mountain, shore and forest there is. The rest is grass. */
+  /** How much snow, blocked mountain, shore and forest or pass there is. The rest is grass. */
   cover: THREE.Texture;
 }
 

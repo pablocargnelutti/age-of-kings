@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { MapSummary } from '../api/mapApi.ts';
-import { DEEPEST, SEA_LEVEL, SHALLOWEST, type WetArea } from './groundData.ts';
+import { DEEPEST, SHALLOWEST, type WetArea } from './groundData.ts';
+import { SEA_LEVEL } from './GroundShape.ts';
 import type { Ground } from './terrainMesh.ts';
 
 /** How far the open sea goes beyond the map, in tiles. */

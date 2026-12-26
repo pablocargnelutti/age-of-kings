@@ -32,9 +32,18 @@ export class TileStore {
     return true;
   }
 
+  isInside(x: number, y: number): boolean {
+    return x >= 0 && y >= 0 && x < this.map.width && y < this.map.height;
+  }
+
   terrainAt(x: number, y: number): number {
     const { chunk, index } = this.locate(x, y);
     return chunk.terrain[index]!;
+  }
+
+  passabilityAt(x: number, y: number): number {
+    const { chunk, index } = this.locate(x, y);
+    return chunk.passability[index]!;
   }
 
   resourceAt(x: number, y: number): number {

@@ -1,5 +1,14 @@
 import type { MapChunk } from '../api/mapApi.ts';
-import { GroundShape, type GroundShapeData, SAMPLES_PER_TILE, TileBlend, wander } from './GroundShape.ts';
+import {
+  GroundShape,
+  type GroundShapeData,
+  isBlocked,
+  isPass,
+  SAMPLES_PER_TILE,
+  SEA_LEVEL,
+  TileBlend,
+  wander,
+} from './GroundShape.ts';
 import type { MountainRelief } from './MountainRelief.ts';
 import type { TileStore } from './TileStore.ts';
 
@@ -10,12 +19,13 @@ const COVER_TEXELS_PER_TILE = 2;
 /** Heights that fit in the shape texture. The water needs them to know how deep it is. */
 export const DEEPEST = -4;
 export const SHALLOWEST = 1;
-export const SEA_LEVEL = -0.12;
 
-/** What covers each terrain. A terrain that is not here is covered with grass. */
-const COVERS: Record<string, 'snow' | 'mountain' | 'shore'> = {
+/**
+ * What covers each terrain. A terrain that is not here is covered with grass,
+ * except the tiles that nobody can cross, which are rock, and the passes, which are earth and gravel.
+ */
+const COVERS: Record<string, 'snow' | 'shore'> = {
   snow: 'snow',
-  mountain: 'mountain',
   river: 'shore',
   water: 'shore',
 };
@@ -118,14 +128,15 @@ function calculateCoverTexels(store: TileStore, chunk: MapChunk, shape: GroundSh
   const covers = store.map.terrains.map(({ id }) => COVERS[id]);
   const wood = store.map.resources.findIndex(({ id }) => id === 'wood');
   const area = { left: shape.left, top: shape.top, width: chunk.width, height: chunk.height };
-  const blend = (matches: (x: number, y: number) => boolean) =>
-    new TileBlend(area, (x, y) => (matches(x, y) ? 1 : 0));
+  const blend = (shareAt: (x: number, y: number) => number | boolean) =>
+    new TileBlend(area, (x, y) => Number(shareAt(x, y)));
   const layers = [
     blend((x, y) => covers[store.terrainAt(x, y)] === 'snow'),
-    blend((x, y) => covers[store.terrainAt(x, y)] === 'mountain'),
-    blend((x, y) => covers[store.terrainAt(x, y)] === 'shore'),
-    // There are no trees on the mountains, so the ground does not look like a forest there.
-    blend((x, y) => store.resourceAt(x, y) === wood && covers[store.terrainAt(x, y)] !== 'mountain'),
+    blend((x, y) => isBlocked(store, x, y)),
+    // The passes are half gravel and half earth.
+    blend((x, y) => (isPass(store, x, y) ? 0.5 : covers[store.terrainAt(x, y)] === 'shore')),
+    // There are no trees on the mountains, so only their passes look like the ground of a forest.
+    blend((x, y) => isPass(store, x, y) || (store.resourceAt(x, y) === wood && !isBlocked(store, x, y))),
   ];
 
   const columns = chunk.width * COVER_TEXELS_PER_TILE + 1;
