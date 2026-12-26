@@ -24,9 +24,10 @@ function createStore() {
     chunkSize: CHUNK_SIZE,
     maxElevation: MAX_ELEVATION,
     terrains: [
-      { id: 'valley', color: '#60B040', elevation: 1 },
-      { id: 'mountain', color: '#806040', elevation: 6 },
+      { id: 'valley', color: '#60B040', elevation: 1, passability: ['open'] },
+      { id: 'mountain', color: '#806040', elevation: 6, passability: ['open'] },
     ],
+    passabilities: [{ id: 'open', color: '#FFFFFF', land: true, ship: false }],
     resources: [],
   });
   const isMountain = (tile: number, chunkX: number) => {
@@ -41,6 +42,7 @@ function createStore() {
       width: CHUNK_SIZE,
       height: CHUNK_SIZE,
       terrain: tiles.map((mountain) => (mountain ? MOUNTAIN : VALLEY)),
+      passability: tiles.map(() => 0),
       resources: tiles.map(() => 0),
       elevation: tiles.map((mountain) => (mountain ? MAX_ELEVATION : 1)),
     });
