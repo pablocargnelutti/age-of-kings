@@ -84,7 +84,14 @@ Files that decide how the map looks, in `web/src/map/`:
 | `Sun.ts` | Sunlight and shadows |
 | `resourceMeshes.ts` | Trees and rocks |
 
-The hills and the mountain relief are only visual. The rules of the game use the tiles and elevations of the server.
+The ground follows `passability.png`, so what players see is what they can cross. At the center of each tile:
+
+- Water is drawn only where ships can cross.
+- Rock is drawn only where nobody can cross, and mountains rise only there.
+- A pass through a mountain is a low and gentle path of earth and gravel. The mountain in front of it is lower,
+  so that it does not hide the pass from the camera.
+
+The exact heights are only visual. The rules of the game use the tiles of the server.
 
 ## Maps
 
