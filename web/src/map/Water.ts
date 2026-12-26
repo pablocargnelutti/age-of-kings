@@ -19,16 +19,47 @@ const VERTEX_SHADER = /* glsl */ `
 
 const FRAGMENT_SHADER = /* glsl */ `
   uniform float time;
-  uniform sampler2D waterNormal;
   uniform sampler2D shapeTexture;
   uniform vec4 chunkArea;
   uniform vec2 mapSize;
-  uniform vec3 toSun;
-  uniform vec3 toCamera;
   varying vec2 vMapPosition;
 
-  vec2 waves(vec2 scale, vec2 speed) {
-    return texture2D(waterNormal, vMapPosition * scale + speed * time).xy * 2.0 - 1.0;
+  vec2 randomAt(vec2 place) {
+    place = vec2(dot(place, vec2(127.1, 311.7)), dot(place, vec2(269.5, 183.3)));
+    return fract(sin(place) * 43758.5453);
+  }
+
+  float smoothRandomAt(vec2 place) {
+    vec2 cell = floor(place);
+    vec2 inside = fract(place);
+    inside = inside * inside * (3.0 - 2.0 * inside);
+    return mix(
+      mix(randomAt(cell).x, randomAt(cell + vec2(1.0, 0.0)).x, inside.x),
+      mix(randomAt(cell + vec2(0.0, 1.0)).x, randomAt(cell + vec2(1.0, 1.0)).x, inside.x),
+      inside.y
+    );
+  }
+
+  /** Distance to the lines of a net that never stops moving, like light on the water. */
+  float distanceToNet(vec2 place) {
+    vec2 cell = floor(place);
+    vec2 inside = fract(place);
+    float closest = 9.0;
+    float second = 9.0;
+    for (int y = -1; y <= 1; y++) {
+      for (int x = -1; x <= 1; x++) {
+        vec2 neighbor = vec2(x, y);
+        vec2 point = 0.5 + 0.38 * sin(time * 0.7 + 6.28 * randomAt(cell + neighbor));
+        float distance = length(neighbor + point - inside);
+        if (distance < closest) {
+          second = closest;
+          closest = distance;
+        } else if (distance < second) {
+          second = distance;
+        }
+      }
+    }
+    return second - closest;
   }
 
   void main() {
@@ -38,72 +69,54 @@ const FRAGMENT_SHADER = /* glsl */ `
     float depth = max(0.0, ${SEA_LEVEL.toFixed(2)} - mix(${DEEPEST.toFixed(1)}, ${SHALLOWEST.toFixed(1)}, ground));
     // Close to the edge of the map the water gets as deep as the open sea, so the edge is not seen.
     vec2 toEdge = min(vMapPosition, mapSize - vMapPosition);
-    depth *= mix(4.0, 1.0, smoothstep(0.0, 25.0, min(toEdge.x, toEdge.y)));
+    depth = mix(4.0, depth, smoothstep(0.0, 25.0, min(toEdge.x, toEdge.y)));
 
-    // Waves of several sizes that move in different directions never look repeated.
-    vec2 swell = waves(vec2(0.017, 0.021), vec2(0.0021, 0.0013));
-    vec2 ripples =
-      waves(vec2(0.071), vec2(0.009, 0.004)) +
-      waves(vec2(0.113, -0.113), vec2(-0.006, 0.011)) +
-      waves(vec2(0.29), vec2(0.014, -0.017)) * 0.6;
-    float strength = mix(0.35, 1.0, smoothstep(0.1, 1.5, depth)) * (0.75 + swell.x);
-    vec2 tilt = swell * 0.16 + ripples * 0.13 * strength;
-    vec3 normal = normalize(vec3(tilt.x, 1.0, tilt.y));
+    float ripples =
+      smoothRandomAt(vMapPosition * 0.5 + time * 0.1) * 0.6 +
+      smoothRandomAt(vMapPosition * 1.7 - time * 0.2) * 0.4;
 
-    vec3 shallow = vec3(0.045, 0.235, 0.235);
-    vec3 deep = vec3(0.006, 0.040, 0.085);
-    vec3 color = mix(shallow, deep, 1.0 - exp(-depth * 1.5));
-    color *= 1.0 + swell.y * 0.5;
-    float opacity = 1.0 - exp(-depth * 2.6);
+    // Three flat colors, from the shore to the deep water, with wavy edges.
+    float paintedDepth = depth + (ripples - 0.5) * 0.35;
+    vec3 color = mix(vec3(0.22, 0.55, 0.50), vec3(0.055, 0.335, 0.42), smoothstep(0.12, 0.75, paintedDepth));
+    color = mix(color, vec3(0.018, 0.215, 0.40), smoothstep(0.9, 2.3, paintedDepth));
+    float bigSpots = smoothRandomAt(vMapPosition * 0.13 + 20.0);
+    color *= 0.88 + 0.24 * bigSpots;
 
-    vec3 mirrored = reflect(-toCamera, normal);
-    vec3 sky = mix(vec3(0.62, 0.72, 0.80), vec3(0.16, 0.33, 0.58), clamp(mirrored.y, 0.0, 1.0));
-    float mirror = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(normal, toCamera)), 5.0);
-    color = mix(color, sky, clamp(mirror * 1.6, 0.0, 1.0));
+    float net = 1.0 - smoothstep(0.02, 0.10, distanceToNet(vMapPosition * 0.62 + ripples * 0.5));
+    color += vec3(0.08, 0.13, 0.12) * net * smoothstep(0.35, 0.7, bigSpots + ripples * 0.3) * 0.8;
 
-    float glint = pow(max(0.0, dot(normal, normalize(toSun + toCamera))), 260.0);
-    color += vec3(1.0, 0.86, 0.62) * glint * 1.4 * smoothstep(0.1, 0.8, depth);
+    // White foam on the shore, and a thin line that goes away from it again and again.
+    float shoreDepth = depth + (ripples - 0.5) * 0.16;
+    float foam = 1.0 - smoothstep(0.10, 0.13, shoreDepth);
+    float progress = fract(time * 0.12 + ripples * 0.15);
+    float line = 1.0 - smoothstep(0.018, 0.035, abs(shoreDepth - 0.15 - progress * 0.45));
+    line *= (1.0 - progress) * step(0.32, smoothRandomAt(vMapPosition * 1.1 + 7.0));
+    color = mix(color, vec3(0.93, 0.985, 0.96), max(foam, line * 0.85));
 
-    // Lines of foam that travel to the shore and break there.
-    float noise = ripples.x * 0.6 + ripples.y * 0.4;
-    float line = sin(depth * 15.0 + time * 0.9 + swell.x * 7.0 + noise * 1.5);
-    float foam = smoothstep(0.75, 1.0, line + noise * 0.35) * (1.0 - smoothstep(0.12, 0.62, depth)) * 0.6;
-    foam = max(foam, 1.0 - smoothstep(0.015, 0.10, depth + noise * 0.05));
-    foam *= smoothstep(0.0, 0.02, depth);
-    color = mix(color, vec3(0.80, 0.86, 0.86), foam * 0.8);
-    opacity = max(opacity, foam * 0.85);
-
-    gl_FragColor = vec4(color, opacity);
+    float opacity = 0.42 + smoothstep(0.0, 0.5, depth) * 0.5 + smoothstep(0.8, 1.6, depth) * 0.08;
+    gl_FragColor = vec4(color, max(opacity, max(foam, line) * 0.95));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
-
-export interface WaterOptions {
-  map: MapSummary;
-  waterNormal: THREE.Texture;
-  /** Directions from the water. `toCamera` can change later: the water follows it. */
-  toSun: THREE.Vector3;
-  toCamera: THREE.Vector3;
-}
 
 /** The sea and the rivers. Each chunk has its own piece, which knows how deep its water is. */
 export class Water {
   /** The sea around the map. */
   readonly openSea: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly time = { value: 0 };
-  private readonly options: WaterOptions;
+  private readonly map: MapSummary;
   private readonly bottomlessTexture: THREE.DataTexture;
   private readonly square = new THREE.PlaneGeometry(1, 1)
     .rotateX(-Math.PI / 2)
     .translate(0.5, 0, 0.5);
 
-  constructor(options: WaterOptions) {
-    this.options = options;
+  constructor(map: MapSummary) {
+    this.map = map;
     this.bottomlessTexture = new THREE.DataTexture(new Uint8Array(4), 1, 1);
     this.bottomlessTexture.needsUpdate = true;
 
-    const { width, height } = options.map;
+    const { width, height } = map;
     this.openSea = new THREE.Mesh(
       createFrame(width, height),
       this.createMaterial(this.bottomlessTexture, new THREE.Vector4(0, 0, width, height)),
@@ -133,7 +146,6 @@ export class Water {
   }
 
   private createMaterial(shapeTexture: THREE.Texture, area: THREE.Vector4): THREE.ShaderMaterial {
-    const { map, waterNormal, toSun, toCamera } = this.options;
     return new THREE.ShaderMaterial({
       vertexShader: VERTEX_SHADER,
       fragmentShader: FRAGMENT_SHADER,
@@ -141,12 +153,9 @@ export class Water {
       depthWrite: false,
       uniforms: {
         time: this.time,
-        waterNormal: { value: waterNormal },
         shapeTexture: { value: shapeTexture },
         chunkArea: { value: area },
-        mapSize: { value: new THREE.Vector2(map.width, map.height) },
-        toSun: { value: toSun },
-        toCamera: { value: toCamera },
+        mapSize: { value: new THREE.Vector2(this.map.width, this.map.height) },
       },
     });
   }

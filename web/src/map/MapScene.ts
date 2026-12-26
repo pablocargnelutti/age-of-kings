@@ -95,8 +95,7 @@ export class MapScene {
     const { container, map, overview, assets } = options;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
     container.append(this.renderer.domElement);
@@ -108,13 +107,8 @@ export class MapScene {
     this.minimap = new Minimap(options.minimap, map, overview, (x, y) => this.mapCamera.moveTo(x, y));
     this.tapListener = new TapListener(this.renderer.domElement, (x, y) => this.selectTileAt(x, y));
 
-    this.water = new Water({
-      map,
-      waterNormal: assets.waterNormal,
-      toSun: this.sun.direction,
-      toCamera: this.mapCamera.toCamera,
-    });
-    this.scene.add(new THREE.HemisphereLight('#b9d3f5', '#6b6048', 1.5));
+    this.water = new Water(map);
+    this.scene.add(new THREE.HemisphereLight('#b4c6ff', '#b89a86', 2.1));
     this.scene.add(this.sun.light, this.sun.light.target, this.water.openSea, this.tileMarker.mesh);
 
     if (FrameCounter.isWanted()) this.frameCounter = new FrameCounter(container);
@@ -306,7 +300,7 @@ export class MapScene {
 
   private drawChunk({ chunkX, chunkY, data }: GroundAnswer): void {
     const chunk = this.store.get(chunkX, chunkY)!;
-    const ground = createGround(this.options.assets, data, chunk);
+    const ground = createGround(this.options.assets, data, chunk, this.sun.direction);
     const water = data.wetArea && this.water.createMesh(ground, data.wetArea);
     const shape = new GroundShape(data.shape);
     const resources = this.resourceModels.createMeshes(chunk, shape);

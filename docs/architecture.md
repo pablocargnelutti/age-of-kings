@@ -102,7 +102,7 @@ web/
     api/             Los pedidos al server
     ui/              Pantallas y menús, con React
     map/             El mapa 3D, con three.js
-    assets/          Fotos y modelos. CREDITS.md dice de dónde salen
+    assets/          Archivos descargados. CREDITS.md dice de dónde salen
   test/
 ```
 
@@ -114,8 +114,9 @@ web/
 
 Todo esto está **en uso**.
 
-- **`ui/` y `map/` se hablan por un solo lugar.** `App.tsx` espera a que carguen las fotos y los modelos; después, `MapView.tsx` crea `MapScene` y le pasa funciones para enterarse de lo que ocurre, como `onConnectionChange`. Lo nuevo que el mapa tenga que avisar a los menús va por el mismo camino.
+- **`ui/` y `map/` se hablan por un solo lugar.** `App.tsx` espera a que estén listos el relieve y las pinceladas; después, `MapView.tsx` crea `MapScene` y le pasa funciones para enterarse de lo que ocurre, como `onConnectionChange`. Lo nuevo que el mapa tenga que avisar a los menús va por el mismo camino.
 - **Los tipos de los datos se escriben una vez, en el server.** `api/` los importa y los reparte al resto del web. Si el server cambia un dato, `npm run typecheck` señala qué se rompió en el web. Del server se importan solo tipos, nunca código que se ejecute.
+- **El aspecto es estilizado** (**decidido**): formas grandes y algo exageradas, colores vivos y texturas que parecen pintadas, sin ser infantil. Las texturas y los modelos del mapa se hacen por código en `map/`; no se usan fotos.
 - **Los cálculos pesados van en un worker**, como `ground.worker.ts`, para que el mapa no se trabe.
 - **Todo archivo descargado se anota en `CREDITS.md`**, con su origen y su licencia.
 

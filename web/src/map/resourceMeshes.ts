@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MapChunk } from '../api/mapApi.ts';
 import type { GroundShape } from './GroundShape.ts';
 import type { MapAssets } from './mapAssets.ts';
-import { randomAt } from './random.ts';
+import { randomAt, smoothRandomAt } from './random.ts';
 import type { TileStore } from './TileStore.ts';
+import { createBroadleaf, createFir, createRocks } from './natureModels.ts';
 
 interface ResourceModel {
   geometry: THREE.BufferGeometry;
@@ -16,50 +16,70 @@ const STEEP = 0.55;
 /** Steep ground below this height, in tiles, is only the bank of a river. */
 const BANK_HEIGHT = 1.5;
 
-/** Draws the resources of the map. Keeps one model per resource and repeats it on every tile. */
+/** Draws the resources of the map. Keeps a few models per resource and repeats them on every tile. */
 export class ResourceModels {
-  /** In the order of `MapSummary.resources`. Empty for the resource "none". */
-  private readonly models: (ResourceModel | undefined)[];
+  /** The models of each resource, in the order of `MapSummary.resources`. Empty for "none". */
+  private readonly models: ResourceModel[][];
   private readonly store: TileStore;
   private readonly mountain: number;
+  private readonly snow: number;
 
   constructor(store: TileStore, assets: MapAssets) {
     this.store = store;
     this.mountain = store.map.terrains.findIndex(({ id }) => id === 'mountain');
+    this.snow = store.map.terrains.findIndex(({ id }) => id === 'snow');
+    const leaves = createPaintedMaterial(assets.leafBrushes);
+    const trees = [createFir(), createBroadleaf()].map((geometry) => ({ geometry, material: leaves }));
+    const rocks = createRocks();
     this.models = store.map.resources.map(({ id, color }) => {
-      if (id === 'none') return undefined;
-      return id === 'wood' ? createTree() : createRocks(assets.rockModel, color);
+      if (id === 'none') return [];
+      if (id === 'wood') return trees;
+      // The painted rock is darker than white, so the tint is made brighter than the resource.
+      const tint = new THREE.Color(color).multiplyScalar(2);
+      return [{ geometry: rocks, material: createPaintedMaterial(assets.leafBrushes, tint) }];
     });
   }
 
   /**
-   * One mesh for each resource found in the chunk, placed in map coordinates.
+   * One mesh for each model found in the chunk, placed in map coordinates.
    * Nothing is drawn on the mountains: trees and loose rocks spoil the look of the slopes and summits.
    */
   createMeshes(chunk: MapChunk, ground: GroundShape): THREE.InstancedMesh[] {
-    const tilesByResource = new Map<number, number[]>();
+    const tilesByModel = new Map<ResourceModel, number[]>();
     chunk.resources.forEach((resource, tile) => {
       if (chunk.terrain[tile] === this.mountain) return;
+      const model = this.modelFor(chunk, resource, tile);
+      if (!model) return;
       const { x, y } = this.placeOf(chunk, tile);
       if (ground.heightAt(x, y) > BANK_HEIGHT && ground.steepnessAt(x, y) > STEEP) return;
-      const tiles = tilesByResource.get(resource);
+      const tiles = tilesByModel.get(model);
       if (tiles) tiles.push(tile);
-      else tilesByResource.set(resource, [tile]);
+      else tilesByModel.set(model, [tile]);
     });
 
     const meshes: THREE.InstancedMesh[] = [];
-    for (const [resource, tiles] of tilesByResource) {
-      const model = this.models[resource];
-      if (model) meshes.push(this.createMesh(chunk, ground, model, tiles));
+    for (const [model, tiles] of tilesByModel) {
+      meshes.push(this.createMesh(chunk, ground, model, tiles));
     }
     return meshes;
   }
 
   dispose(): void {
-    for (const model of this.models) {
-      model?.geometry.dispose();
-      model?.material.dispose();
+    // Some models share their parts. Disposing of them twice does no harm.
+    for (const model of this.models.flat()) {
+      model.geometry.dispose();
+      model.material.dispose();
     }
+  }
+
+  /** Trees of the same kind grow together, and only firs grow in the snow. */
+  private modelFor(chunk: MapChunk, resource: number, tile: number): ResourceModel | undefined {
+    const models = this.models[resource]!;
+    if (models.length < 2) return models[0];
+    if (chunk.terrain[tile] === this.snow) return models[0];
+    const { column, row } = this.placeOf(chunk, tile);
+    const share = smoothRandomAt(column / 7, row / 7, 10) + (randomAt(column, row, 11) - 0.5) * 0.3;
+    return models[share < 0.55 ? 0 : 1];
   }
 
   /** The tile in the whole map, and a point near its center that is not the same in every tile. */
@@ -99,82 +119,19 @@ export class ResourceModels {
   }
 }
 
-/** A fir: a trunk and several layers of branches that hang down, with darker gaps between them. */
-function createTree(): ResourceModel {
-  const layers = [
-    { bottom: 0.28, top: 1.0, radius: 0.5 },
-    { bottom: 0.6, top: 1.3, radius: 0.43 },
-    { bottom: 0.92, top: 1.6, radius: 0.35 },
-    { bottom: 1.24, top: 1.86, radius: 0.26 },
-    { bottom: 1.52, top: 2.15, radius: 0.16 },
-  ];
-  const parts = [
-    createTrunk(),
-    ...layers.map((layer, index) => createBranches(layer, index)),
-  ];
-  const geometry = mergeGeometries(parts);
-  for (const part of parts) part.dispose();
-  return { geometry, material: new THREE.MeshLambertMaterial({ vertexColors: true }) };
-}
+/** Light on the outline, which separates each tree and rock from what is behind. */
+const OUTLINE_LIGHT = /* glsl */ `
+  float outline = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.5);
+  outgoingLight += diffuseColor.rgb * (vec3(0.05, 0.04, 0.095) + vec3(0.34, 0.34, 0.42) * outline);
+  #include <opaque_fragment>
+`;
 
-function createTrunk(): THREE.BufferGeometry {
-  const trunk = new THREE.CylinderGeometry(0.05, 0.08, 0.5, 5, 1, true).translate(0, 0.25, 0);
-  trunk.deleteAttribute('uv');
-  const { r, g, b } = new THREE.Color('#4a3626');
-  const vertices = trunk.getAttribute('position').count;
-  const colors = Float32Array.from({ length: vertices * 3 }, (_, i) => [r, g, b][i % 3]!);
-  trunk.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const plain = trunk.toNonIndexed();
-  trunk.dispose();
-  return plain;
-}
-
-const BRANCHES = 8;
-
-function createBranches(
-  { bottom, top, radius }: { bottom: number; top: number; radius: number },
-  layer: number,
-): THREE.BufferGeometry {
-  const inside = new THREE.Color('#16240f');
-  const tip = new THREE.Color('#4c6a2f');
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const colors: number[] = [];
-
-  // Long and short points take turns around the trunk.
-  const addPoint = (point: number) => {
-    const isTip = point % 2 === 0;
-    const angle = ((point + layer * 0.7) / (BRANCHES * 2)) * Math.PI * 2;
-    const length = radius * (isTip ? 0.85 + randomAt(point % (BRANCHES * 2), layer) * 0.3 : 0.6);
-    positions.push(Math.cos(angle) * length, bottom + (isTip ? 0 : 0.1), Math.sin(angle) * length);
-    normals.push(Math.cos(angle) * 0.8, 0.6, Math.sin(angle) * 0.8);
-    (isTip ? tip : inside).toArray(colors, colors.length);
+/** Brush strokes over the colors of the model. */
+function createPaintedMaterial(brushes: THREE.Texture, tint = new THREE.Color('white')): THREE.Material {
+  const material = new THREE.MeshLambertMaterial({ map: brushes, vertexColors: true, color: tint });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', OUTLINE_LIGHT);
   };
-  for (let point = 0; point < BRANCHES * 2; point++) {
-    positions.push(0, top, 0);
-    normals.push(0, 1, 0);
-    inside.toArray(colors, colors.length);
-    addPoint(point + 1);
-    addPoint(point);
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  return geometry;
-}
-
-/** A big rock with two small ones, tinted with the color of the resource. */
-function createRocks({ geometry, photo }: MapAssets['rockModel'], color: string): ResourceModel {
-  const parts = [
-    geometry.clone(),
-    geometry.clone().scale(0.55, 0.6, 0.55).rotateY(2).translate(0.42, 0, 0.2),
-    geometry.clone().scale(0.4, 0.45, 0.4).rotateY(4).translate(-0.1, 0, 0.45),
-  ];
-  const rocks = mergeGeometries(parts);
-  for (const part of parts) part.dispose();
-  // The photo is a mid gray, so the tint is made brighter than the color of the resource.
-  const tint = new THREE.Color(color).multiplyScalar(2);
-  return { geometry: rocks, material: new THREE.MeshLambertMaterial({ map: photo, color: tint }) };
+  material.customProgramCacheKey = () => 'painted';
+  return material;
 }

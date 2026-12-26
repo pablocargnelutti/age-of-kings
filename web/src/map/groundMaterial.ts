@@ -1,150 +1,121 @@
 import * as THREE from 'three';
-import { type MapAssets, PHOTO_SIZE } from './mapAssets.ts';
-
-/** Height below which the water hides the ground. */
-const DEEPEST_VISIBLE = -2;
+import type { MapAssets } from './mapAssets.ts';
 
 const VERTEX_SHADER = /* glsl */ `
   varying vec3 vMapPosition;
 `;
 
 const FRAGMENT_SHADER = /* glsl */ `
-  uniform sampler2DArray groundPhotos;
-  uniform sampler2D rockNormal;
+  uniform sampler2D brushes;
   uniform sampler2D shapeTexture;
   uniform sampler2D coverTexture;
   uniform vec4 chunkArea;
+  uniform vec3 toSun;
   varying vec3 vMapPosition;
 
-  const float GRASS = 0.0;
-  const float SNOW = 1.0;
-  const float ROCK = 2.0;
-  const float SHORE = 3.0;
-  const float FOREST = 4.0;
-
-  const float ROCK_SCALE = 0.13;
-
   /** The textures of a chunk have a texel on each border, shared with the next chunk. */
-  vec4 readChunkTexture(sampler2D chunkTexture) {
-    vec2 size = vec2(textureSize(chunkTexture, 0));
+  vec2 chunkTexturePosition(vec2 size) {
     vec2 position = (vMapPosition.xz - chunkArea.xy) / chunkArea.zw;
-    return texture2D(chunkTexture, (position * (size - 1.0) + 0.5) / size);
+    return (position * (size - 1.0) + 0.5) / size;
   }
 
-  /**
-   * Reading photos is what costs the most, so each place reads only the ones that show there.
-   * Inside an "if", the graphics card cannot choose the size of the photo to read by itself.
-   * "detail" is that size for a photo as big as one tile, and "scale" the photos that fit in a tile.
-   */
-  vec3 readPhoto(float layer, vec2 position, float scale, float detail) {
-    return textureLod(groundPhotos, vec3(position * scale, layer), detail + log2(scale)).rgb;
-  }
-
-  vec2 readBumps(vec2 position, float scale, float detail) {
-    return textureLod(rockNormal, position * scale, detail + log2(scale)).xy * 2.0 - 1.0;
-  }
-
-  float brightness(vec3 color) {
-    return dot(color, vec3(0.3, 0.6, 0.1));
+  /** How much the ground bends: positive on the edges and negative in the hollows. */
+  float readBend(vec2 position, vec2 texel) {
+    return
+      texture2D(shapeTexture, position + vec2(texel.x, 0.0)).x -
+      texture2D(shapeTexture, position - vec2(texel.x, 0.0)).x +
+      texture2D(shapeTexture, position + vec2(0.0, texel.y)).y -
+      texture2D(shapeTexture, position - vec2(0.0, texel.y)).y;
   }
 `;
 
 const GROUND_COLOR = /* glsl */ `
-  vec4 shape = readChunkTexture(shapeTexture);
+  vec2 shapeSize = vec2(textureSize(shapeTexture, 0));
+  vec2 shapePosition = chunkTexturePosition(shapeSize);
+  vec4 shape = texture2D(shapeTexture, shapePosition);
+  vec4 cover = texture2D(coverTexture, chunkTexturePosition(vec2(textureSize(coverTexture, 0))));
   vec2 slope = shape.xy * 2.0 - 1.0;
   vec3 groundNormal = vec3(slope.x, sqrt(max(0.02, 1.0 - dot(slope, slope))), slope.y);
-  float pixelWidth = length(dFdx(vMapPosition));
-  float pixelHeight = length(dFdy(vMapPosition));
-  float detail = log2(${PHOTO_SIZE.toFixed(1)} * sqrt(pixelWidth * pixelHeight));
+  float prominence = shape.z * 2.0 - 1.0;
+  float steepness = 1.0 - groundNormal.y;
   float height = vMapPosition.y;
-  float bumpStrength = 0.0;
-  vec2 rockBumps = vec2(0.0);
+  vec2 place = vMapPosition.xz;
 
-  // The bottom of deep water cannot be seen.
-  vec3 ground = vec3(0.06, 0.05, 0.03);
-  if (height > ${DEEPEST_VISIBLE.toFixed(1)}) {
-    vec4 cover = readChunkTexture(coverTexture);
-    float prominence = shape.z * 2.0 - 1.0;
-    vec2 place = vMapPosition.xz;
+  // Brush strokes, from -0.5 to 0.5. Those of the rock come from three sides, so they do not
+  // stretch on the cliffs.
+  float grassStroke = texture2D(brushes, place * 0.12).r - 0.5;
+  float bigSpots = texture2D(brushes, place * 0.034).b - 0.5;
+  float smallSpots = texture2D(brushes, place.yx * 0.09 + 0.3).b - 0.5;
+  vec3 sides = pow(abs(groundNormal), vec3(3.0));
+  sides /= sides.x + sides.y + sides.z;
+  float rockStroke =
+    texture2D(brushes, vMapPosition.zy * 0.115).g * sides.x +
+    texture2D(brushes, vMapPosition.xz * 0.115).g * sides.y +
+    texture2D(brushes, vMapPosition.xy * 0.115).g * sides.z - 0.5;
 
-    // Large, soft spots, so that the photos do not look repeated from far away.
-    float spots =
-      brightness(readPhoto(GRASS, place, 0.013, detail)) +
-      brightness(readPhoto(ROCK, place.yx, 0.021, detail));
-    spots = clamp((spots - 0.32) * 2.2, -1.0, 1.0);
+  // Grass in three greens, with the edges of a brush stroke between them.
+  float tone = bigSpots * 1.5 + smallSpots * 0.5 + grassStroke * 0.35;
+  vec3 ground = mix(vec3(0.165, 0.285, 0.075), vec3(0.265, 0.385, 0.095), smoothstep(-0.16, -0.04, tone));
+  ground = mix(ground, vec3(0.42, 0.47, 0.145), smoothstep(0.17, 0.30, tone));
+  ground *= 1.0 + grassStroke * 0.75;
 
-    // The photo of the rock is projected from three sides, so it does not stretch on the cliffs.
-    // Sides that would hardly show are left out.
-    vec3 sides = max(pow(abs(groundNormal), vec3(3.0)) - 0.04, 0.0);
-    sides /= sides.x + sides.y + sides.z;
-    vec3 rock = vec3(0.0);
-    if (sides.x > 0.0) rock += readPhoto(ROCK, vMapPosition.zy, ROCK_SCALE, detail) * sides.x;
-    if (sides.y > 0.0) rock += readPhoto(ROCK, vMapPosition.xz, ROCK_SCALE, detail) * sides.y;
-    if (sides.z > 0.0) rock += readPhoto(ROCK, vMapPosition.xy, ROCK_SCALE, detail) * sides.z;
+  // The ground of a forest is dark. A pass is half forest and half shore: a path of bare earth.
+  float woods = smoothstep(0.30, 0.62, cover.w + smallSpots * 0.35) * (1.0 - smoothstep(0.05, 0.3, cover.z));
+  ground = mix(ground, vec3(0.115, 0.235, 0.085) * (1.0 + grassStroke * 0.8), woods * 0.88);
+  float path = cover.w * min(1.0, cover.z * 2.0) + smallSpots * 0.35 + grassStroke * 0.2;
+  float pathEdge = smoothstep(0.40, 0.56, path) * (1.0 - smoothstep(0.56, 0.64, path));
+  vec3 earth = mix(vec3(0.50, 0.315, 0.15), vec3(0.66, 0.45, 0.235), smoothstep(-0.1, 0.2, smallSpots + rockStroke * 0.4));
+  ground = mix(ground * (1.0 - pathEdge * 0.4), earth * (1.0 + grassStroke * 0.25), smoothstep(0.56, 0.64, path));
 
-    // What covers each place depends on the terrain of the tile, the slope and the height.
-    // Rock always means that nobody can cross, so it covers all the mountain and nothing else.
-    float rockDetail = brightness(rock) - 0.2;
-    float mountain = smoothstep(0.38, 0.62, cover.y + rockDetail * 0.4);
-    float steepness = 1.0 - groundNormal.y;
-    float bare = mountain;
-    float snowLine = smoothstep(10.5, 13.5, height + spots * 2.0 + prominence * 1.5);
-    float snowGrip = 1.0 - smoothstep(0.30, 0.52, steepness + rockDetail * 0.5);
-    float mountainSnow = snowLine * snowGrip * mountain;
-    float valleySnow = smoothstep(0.35, 0.65, cover.x + rockDetail * 0.6);
-    float beach = cover.z + rockDetail * 0.9 + (1.0 - smoothstep(0.05, 0.40, height + spots * 0.12)) * 0.6;
-    beach = smoothstep(0.35, 0.65, beach);
+  // Light sand next to the water.
+  float beach = smoothstep(0.62, 0.72, cover.z + smallSpots * 0.4);
+  beach = max(beach, smoothstep(0.32, 0.22, height + smallSpots * 0.35) * (1.0 - smoothstep(0.4, 0.6, cover.x)));
+  vec3 sand = mix(vec3(0.80, 0.63, 0.33), vec3(0.93, 0.80, 0.50), smoothstep(-0.15, 0.2, smallSpots + grassStroke * 0.3));
+  ground = mix(ground, sand, beach);
 
-    // From the bottom layer to the top one. A layer that is completely covered is not read.
-    float uncovered = (1.0 - bare) * (1.0 - mountainSnow);
-    ground = vec3(0.0);
-    if (uncovered * (1.0 - valleySnow) * (1.0 - beach) > 0.004) {
-      vec3 grass = mix(
-        readPhoto(GRASS, place, 0.16, detail),
-        readPhoto(GRASS, place.yx + 5.2, 0.071, detail),
-        0.45
-      );
-      // Fresh, dark grass in some places and dry grass in others.
-      ground = grass * mix(vec3(0.58, 0.80, 0.62), vec3(1.25, 1.08, 0.92), spots * 0.5 + 0.5);
+  // Light and shade are painted in flat tones, which makes the big planes of the mountains clear.
+  float sunlight = dot(groundNormal, toSun) + rockStroke * 0.42;
+  vec3 snow = mix(vec3(0.50, 0.63, 0.85), vec3(0.95, 0.97, 1.0), smoothstep(0.40, 0.56, sunlight));
+  // Soft blue spots, so that a flat field of snow is not empty.
+  float snowSpots = smoothstep(0.02, 0.10, bigSpots + smallSpots * 0.4 + grassStroke * 0.15);
+  vec3 snowField = mix(snow, snow * vec3(0.84, 0.90, 0.98), snowSpots);
+  ground = mix(ground, snowField, smoothstep(0.46, 0.54, cover.x + smallSpots * 0.5 + grassStroke * 0.2));
 
-      // Bare earth shows through the grass here and there.
-      float earth = brightness(readPhoto(ROCK, place + 13.5, 0.037, detail));
-      earth = smoothstep(0.62, 1.0, earth * 2.6 + spots * 0.25 + rockDetail) * 0.7;
-      float woods = smoothstep(0.25, 0.75, cover.w + rockDetail * 0.5);
-      if (woods + earth > 0.004) {
-        vec3 forest = readPhoto(FOREST, place, 0.19, detail);
-        ground = mix(mix(ground, forest, woods), forest * 1.5, earth);
-      }
-    }
-    if (uncovered * (1.0 - valleySnow) * beach > 0.004) {
-      ground = mix(ground, readPhoto(SHORE, place, 0.17, detail), beach);
-    }
-    vec3 snow = vec3(0.0);
-    if (valleySnow * uncovered + mountainSnow > 0.004) {
-      snow = readPhoto(SNOW, place, 0.11, detail);
-    }
-    ground = mix(ground, snow, valleySnow);
-    ground = mix(ground, rock, bare);
-    ground = mix(ground, snow, mountainSnow);
+  // Rock always means that nobody can cross, so it covers all the mountain and nothing else.
+  float mountain = smoothstep(0.44, 0.56, cover.y + rockStroke * 0.35);
+  if (mountain > 0.0) {
+    float bend = readBend(shapePosition, 1.0 / shapeSize);
+    vec3 rock = mix(vec3(0.215, 0.20, 0.235), vec3(0.345, 0.315, 0.305), smoothstep(0.20, 0.30, sunlight));
+    rock = mix(rock, vec3(0.50, 0.44, 0.385), smoothstep(0.55, 0.66, sunlight));
+    rock *= 1.0 + rockStroke * 0.9;
+    // Edges are worn and light. Hollows are dark.
+    rock = mix(rock, vec3(0.72, 0.63, 0.52), smoothstep(0.16, 0.45, bend + rockStroke * 0.3) * 0.75);
+    rock = mix(rock, vec3(0.09, 0.085, 0.135), smoothstep(-0.16, -0.5, bend + rockStroke * 0.2) * 0.55);
+    rock *= 1.0 + clamp(prominence, -0.5, 0.3) * 0.7;
 
-    bumpStrength = 0.75 * bare * (1.0 - mountainSnow);
-    if (bumpStrength > 0.02) {
-      if (sides.x > 0.0) rockBumps += readBumps(vMapPosition.zy, ROCK_SCALE, detail) * sides.x;
-      if (sides.y > 0.0) rockBumps += readBumps(vMapPosition.xz, ROCK_SCALE, detail) * sides.y;
-      if (sides.z > 0.0) rockBumps += readBumps(vMapPosition.xy, ROCK_SCALE, detail) * sides.z;
-    }
+    // Thick snow with a clean edge and a blue shade below. It does not hold on the cliffs.
+    float snowDepth =
+      height + bigSpots * 3.5 + smallSpots * 2.0 + rockStroke * 3.0 + prominence * 2.5 - steepness * 9.0;
+    rock = mix(rock, vec3(0.30, 0.36, 0.56), smoothstep(8.5, 9.0, snowDepth) * 0.55);
+    rock = mix(rock, snow, smoothstep(9.0, 9.2, snowDepth));
 
-    // Hollows get less light from the sky, and ridges are worn clean.
-    ground *= clamp(1.0 + prominence * mix(0.35, 0.75, mountain), 0.45, 1.25);
-    // Wet ground next to the water.
-    ground *= mix(0.62, 1.0, smoothstep(-0.12, 0.10, height));
+    float mountainEdge = mountain * (1.0 - mountain) * 4.0;
+    ground = mix(ground, rock, mountain) * (1.0 - mountainEdge * 0.25);
   }
+
+  // The bottom gets greener as the water gets deeper.
+  ground = mix(ground, vec3(0.30, 0.50, 0.42), smoothstep(-0.12, -1.0, height));
   diffuseColor.rgb = ground;
 `;
 
 const GROUND_NORMAL = /* glsl */ `
-  groundNormal = normalize(groundNormal + vec3(rockBumps.x, 0.0, rockBumps.y) * bumpStrength);
   normal = normalize((viewMatrix * vec4(groundNormal, 0.0)).xyz);
+`;
+
+/** Shadows keep some cold light, so they never get black. */
+const SHADOW_COLOR = /* glsl */ `
+  outgoingLight += diffuseColor.rgb * vec3(0.035, 0.03, 0.075);
+  #include <opaque_fragment>
 `;
 
 export interface ChunkTextures {
@@ -154,19 +125,20 @@ export interface ChunkTextures {
   cover: THREE.Texture;
 }
 
-/** The ground of one chunk: photos of grass, snow, rock, shore and forest, mixed in the graphics card. */
+/** The ground of one chunk, painted in the graphics card with brush strokes and few, flat colors. */
 export function createGroundMaterial(
   assets: MapAssets,
   chunk: ChunkTextures,
   area: THREE.Vector4,
+  toSun: THREE.Vector3,
 ): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial();
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.groundPhotos = { value: assets.groundPhotos };
-    shader.uniforms.rockNormal = { value: assets.rockNormal };
+    shader.uniforms.brushes = { value: assets.groundBrushes };
     shader.uniforms.shapeTexture = { value: chunk.shape };
     shader.uniforms.coverTexture = { value: chunk.cover };
     shader.uniforms.chunkArea = { value: area };
+    shader.uniforms.toSun = { value: toSun };
     shader.vertexShader =
       VERTEX_SHADER +
       shader.vertexShader.replace(
@@ -177,7 +149,8 @@ export function createGroundMaterial(
       FRAGMENT_SHADER +
       shader.fragmentShader
         .replace('#include <map_fragment>', GROUND_COLOR)
-        .replace('#include <normal_fragment_maps>', GROUND_NORMAL);
+        .replace('#include <normal_fragment_maps>', GROUND_NORMAL)
+        .replace('#include <opaque_fragment>', SHADOW_COLOR);
   };
   // All the chunks share one program, and each has its own textures.
   material.customProgramCacheKey = () => 'ground';
