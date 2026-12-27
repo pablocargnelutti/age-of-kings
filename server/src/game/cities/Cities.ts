@@ -81,8 +81,13 @@ export class Cities {
       playerName: names.get(city.playerId)!,
       buildings: city.buildings.map((building) => describeBuilding(building, now)),
     }));
-    const { minGapBetweenBuildings, maxGapBetweenBuildings } = this.rules;
-    return { buildingTypes: this.buildingTypes, gapRules: { minGapBetweenBuildings, maxGapBetweenBuildings }, cities };
+    const { minGapBetweenBuildings, maxGapBetweenBuildings, firstBuilding } = this.rules;
+    return {
+      buildingTypes: this.buildingTypes,
+      gapRules: { minGapBetweenBuildings, maxGapBetweenBuildings },
+      firstBuilding: firstBuilding.id,
+      cities,
+    };
   }
 
   /**
@@ -141,6 +146,19 @@ export class Cities {
       });
       return describeBuilding(building, now);
     });
+  }
+
+  /**
+   * Removes a building of a player, also while it is under construction. The others stay, even if they
+   * are now far from the rest: the distance only matters when building.
+   */
+  async demolish(database: Database, player: Player, buildingId: string): Promise<void> {
+    const building = { id: buildingId, city: { playerId: player.id, mapId: this.map.id } };
+    const found = await database.building.findFirst({ where: building, select: { type: true } });
+    if (!found) throw new CityError('buildingNotFound');
+    if (found.type === this.rules.firstBuilding.id) throw new CityError('cannotDemolish');
+    // Without an error if another request has just removed it.
+    await database.building.deleteMany({ where: building });
   }
 
   private async hasCity(database: Database, player: Player): Promise<boolean> {

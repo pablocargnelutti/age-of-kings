@@ -53,6 +53,11 @@ export async function build({ type, x, y, turn }: BuildingRequest): Promise<Buil
   return readBuilding(answer);
 }
 
+/** Removes a building of the player, or cancels its construction. */
+export async function demolish(buildingId: string): Promise<void> {
+  await requestAsPlayer(`/api/cities/mine/buildings/${buildingId}`, { method: 'DELETE' });
+}
+
 /** Why the server rejected something about a city, or `undefined` if it did not say. */
 export function getCityProblem(error: unknown): CityProblem | undefined {
   if (!(error instanceof HttpError)) return undefined;

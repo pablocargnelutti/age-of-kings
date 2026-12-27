@@ -8,6 +8,8 @@ const PROBLEM_STATUS: Record<CityProblem, number> = {
   worldFull: 409,
   noCity: 409,
   cannotBuildType: 400,
+  buildingNotFound: 404,
+  cannotDemolish: 409,
   outsideMap: 400,
   wrongTerrain: 409,
   resourceInTheWay: 409,
@@ -24,6 +26,12 @@ const buildingBodySchema = {
     turn: { type: 'integer', minimum: 0, maximum: 3 },
   },
   required: ['type', 'x', 'y', 'turn'],
+};
+
+const buildingParamsSchema = {
+  type: 'object',
+  properties: { buildingId: { type: 'string', format: 'uuid' } },
+  required: ['buildingId'],
 };
 
 export interface CityRoutesOptions {
@@ -53,6 +61,15 @@ export async function cityRoutes(server: FastifyInstance, { cities, database }: 
       const building = await cities.build(database, request.player, request.body);
       reply.code(201);
       return building;
+    },
+  );
+
+  server.delete<{ Params: { buildingId: string } }>(
+    '/cities/mine/buildings/:buildingId',
+    { schema: { params: buildingParamsSchema } },
+    async (request, reply) => {
+      await cities.demolish(database, request.player, request.params.buildingId);
+      return reply.code(204).send();
     },
   );
 }

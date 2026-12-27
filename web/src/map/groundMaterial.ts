@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { MapAssets } from './mapAssets.ts';
+import { PAVING_MARGIN, PAVING_TEXELS_PER_TILE } from './paving.ts';
 
 const VERTEX_SHADER = /* glsl */ `
   varying vec3 vMapPosition;
@@ -9,6 +10,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform sampler2D brushes;
   uniform sampler2D shapeTexture;
   uniform sampler2D coverTexture;
+  uniform sampler2D pavingTexture;
   uniform vec4 chunkArea;
   uniform vec3 toSun;
   varying vec3 vMapPosition;
@@ -27,9 +29,21 @@ const FRAGMENT_SHADER = /* glsl */ `
       texture2D(shapeTexture, position + vec2(0.0, texel.y)).y -
       texture2D(shapeTexture, position - vec2(0.0, texel.y)).y;
   }
+
+  /** How much a place belongs to a stone path. */
+  float readPaving(vec2 place) {
+    vec2 texel = (place - chunkArea.xy + float(${PAVING_MARGIN})) * float(${PAVING_TEXELS_PER_TILE}) + 0.5;
+    return texture2D(pavingTexture, texel / vec2(textureSize(pavingTexture, 0))).r;
+  }
+
+  /** Two numbers from 0 to 1 for each stone. */
+  vec2 randomStone(vec2 cell) {
+    return fract(sin(vec2(dot(cell, vec2(12.71, 31.17)), dot(cell, vec2(26.95, 18.33)))) * 4375.85);
+  }
 `;
 
 const GROUND_COLOR = /* glsl */ `
+  const float STONES_PER_TILE = 2.7;
   vec2 shapeSize = vec2(textureSize(shapeTexture, 0));
   vec2 shapePosition = chunkTexturePosition(shapeSize);
   vec4 shape = texture2D(shapeTexture, shapePosition);
@@ -81,6 +95,47 @@ const GROUND_COLOR = /* glsl */ `
   vec3 snowField = mix(snow, snow * vec3(0.84, 0.90, 0.98), snowSpots);
   ground = mix(ground, snowField, smoothstep(0.46, 0.54, cover.x + smallSpots * 0.5 + grassStroke * 0.2));
 
+  // The stone path of a city. Whole stones are missing at its edges, so they never show the grid of tiles.
+  float paving = readPaving(place);
+  if (paving > 0.02) {
+    vec2 point = place * STONES_PER_TILE;
+    vec2 corner = floor(point);
+    float closest = 9.0;
+    float next = 9.0;
+    vec2 stone = point;
+    vec2 chance = vec2(0.0);
+    for (int down = -1; down <= 1; down++) {
+      for (int right = -1; right <= 1; right++) {
+        vec2 cell = corner + vec2(right, down);
+        vec2 random = randomStone(cell);
+        vec2 center = cell + 0.5 + (random - 0.5) * 0.62;
+        float away = distance(point, center);
+        if (away < closest) {
+          next = closest;
+          closest = away;
+          stone = center;
+          chance = random;
+        } else {
+          next = min(next, away);
+        }
+      }
+    }
+    // Worn earth between the stones, which fades into the grass or the snow.
+    vec3 joint = vec3(0.26, 0.20, 0.13) * (1.0 + grassStroke * 0.5);
+    ground = mix(ground, joint, smoothstep(0.35, 0.75, paving + grassStroke * 0.4) * 0.9);
+
+    float isLaid = step(0.5, readPaving(stone / STONES_PER_TILE) + (chance.x - 0.5) * 0.5);
+    float blur = max(0.07, length(fwidth(point)) * 0.7);
+    float inside = next - closest;
+    vec3 slab = mix(vec3(0.40, 0.355, 0.30), vec3(0.62, 0.56, 0.47), chance.y);
+    slab = mix(slab, vec3(0.44, 0.43, 0.46), step(0.78, chance.x) * 0.7);
+    slab *= 1.0 + rockStroke * 0.55;
+    // The side that looks at the sun has a light edge, and the other a dark one.
+    float facing = dot(normalize(point - stone + 0.0001), normalize(toSun.xz));
+    slab *= 1.0 + facing * 0.28 * (1.0 - smoothstep(0.1, 0.36, inside));
+    ground = mix(ground, slab, isLaid * smoothstep(0.05, 0.05 + blur, inside));
+  }
+
   // Rock always means that nobody can cross, so it covers all the mountain and nothing else.
   float mountain = smoothstep(0.44, 0.56, cover.y + rockStroke * 0.35);
   if (mountain > 0.0) {
@@ -123,6 +178,12 @@ export interface ChunkTextures {
   shape: THREE.Texture;
   /** How much snow, blocked mountain, shore and forest or pass there is. The rest is grass. */
   cover: THREE.Texture;
+  paving: PavingUniform;
+}
+
+/** Where the stone paths are. Its texture is replaced when a city changes. */
+export interface PavingUniform {
+  value: THREE.Texture;
 }
 
 /** The ground of one chunk, painted in the graphics card with brush strokes and few, flat colors. */
@@ -137,6 +198,7 @@ export function createGroundMaterial(
     shader.uniforms.brushes = { value: assets.groundBrushes };
     shader.uniforms.shapeTexture = { value: chunk.shape };
     shader.uniforms.coverTexture = { value: chunk.cover };
+    shader.uniforms.pavingTexture = chunk.paving;
     shader.uniforms.chunkArea = { value: area };
     shader.uniforms.toSun = { value: toSun };
     shader.vertexShader =
