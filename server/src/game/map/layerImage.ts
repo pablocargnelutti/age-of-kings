@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { PNG } from 'pngjs';
-import { MapError } from './MapError.ts';
+import { GameFileError } from '../files/GameFileError.ts';
 import { PixelProblems } from './PixelProblems.ts';
 
 /** A map layer as painted: one pixel per tile, 4 bytes per pixel (red, green, blue, alpha). */
@@ -16,14 +16,14 @@ export async function readLayerImage(file: string): Promise<LayerImage> {
   try {
     bytes = await readFile(file);
   } catch (cause) {
-    throw new MapError(`${file}: cannot read the layer image`, { cause });
+    throw new GameFileError(`${file}: cannot read the layer image`, { cause });
   }
 
   try {
     const { width, height, data } = PNG.sync.read(bytes);
     return { file, width, height, pixels: data };
   } catch (cause) {
-    throw new MapError(`${file}: not a valid PNG image`, { cause });
+    throw new GameFileError(`${file}: not a valid PNG image`, { cause });
   }
 }
 

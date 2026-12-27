@@ -1,4 +1,4 @@
-import type { MapChunk, MapOverview, MapSummary, Passability, Resource, Terrain } from './mapTypes.ts';
+import type { MapChunk, MapOverview, MapPlace, MapSummary, MapTile, Passability, Resource, Terrain } from './mapTypes.ts';
 
 export const CHUNK_SIZE = 50;
 /** Longest side of the overview. A bigger map skips tiles to fit. */
@@ -20,6 +20,8 @@ export interface GameMapData {
   resourceLayer: Uint8Array;
   /** One value per tile, row by row: elevation in tiles. */
   elevationLayer: Float32Array;
+  /** Where the cities of new players can appear. */
+  starts: MapPlace[];
 }
 
 /** The map as the game uses it: numbers in memory, with no trace of the images it came from. */
@@ -27,6 +29,7 @@ export class GameMap {
   readonly id: string;
   readonly width: number;
   readonly height: number;
+  readonly starts: readonly MapPlace[];
   private readonly data: GameMapData;
   private readonly maxElevation: number;
 
@@ -34,6 +37,7 @@ export class GameMap {
     this.id = data.id;
     this.width = data.width;
     this.height = data.height;
+    this.starts = data.starts;
     this.data = data;
     this.maxElevation = data.elevationLayer.reduce((highest, value) => Math.max(highest, value), 0);
   }
@@ -50,6 +54,18 @@ export class GameMap {
       terrains,
       passabilities,
       resources,
+    };
+  }
+
+  /** Returns `undefined` when the tile is outside the map. */
+  getTile(x: number, y: number): MapTile | undefined {
+    if (x < 0 || y < 0 || x >= this.width || y >= this.height) return undefined;
+    const { terrains, passabilities, resources, terrainLayer, passabilityLayer, resourceLayer } = this.data;
+    const tile = y * this.width + x;
+    return {
+      terrain: terrains[terrainLayer[tile]!]!,
+      passability: passabilities[passabilityLayer[tile]!]!,
+      resource: resources[resourceLayer[tile]!]!,
     };
   }
 

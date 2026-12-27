@@ -1,4 +1,4 @@
-import { MapError } from './MapError.ts';
+import { GameFileError } from '../files/GameFileError.ts';
 
 const MAX_EXAMPLES = 5;
 
@@ -22,6 +22,6 @@ export class PixelProblems {
 
   throwIfAny(file: string, problem: string): void {
     if (this.count === 0) return;
-    throw new MapError(`${file}: ${this.count} pixel(s) ${problem}, such as ${this.examples.join(', ')}`);
+    throw new GameFileError(`${file}: ${this.count} pixel(s) ${problem}, such as ${this.examples.join(', ')}`);
   }
 }

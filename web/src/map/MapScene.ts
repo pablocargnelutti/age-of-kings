@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { CitiesSummary } from '../api/cityApi.ts';
 import {
   fetchChunk,
   type MapOverview,
@@ -6,6 +7,8 @@ import {
   type Passability,
   type Terrain,
 } from '../api/mapApi.ts';
+import { CityLabels } from './CityLabels.ts';
+import { CityModels, type PlacedBuilding } from './CityModels.ts';
 import { FrameCounter } from './FrameCounter.ts';
 import { GroundCalculator } from './GroundCalculator.ts';
 import { GroundShape, highestGround, isBlocked } from './GroundShape.ts';
@@ -34,6 +37,7 @@ interface DrawnChunk {
   /** Dry chunks have none. */
   water: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | undefined;
   resources: THREE.InstancedMesh[];
+  buildings: THREE.Mesh[];
 }
 
 /** A tile that the player selected. */
@@ -44,17 +48,22 @@ export interface Tile {
   passability: Passability;
 }
 
+export type Selection = { tile: Tile } | { building: PlacedBuilding };
+
 export interface MapSceneOptions {
   container: HTMLElement;
   /** Where the minimap is drawn. Its size on the page decides the size of the minimap. */
   minimap: HTMLCanvasElement;
   map: MapSummary;
   overview: MapOverview;
+  world: CitiesSummary;
+  /** Id of the player who is looking. */
+  playerId: string;
   assets: MapAssets;
   /** Called with `false` when a piece of the map cannot be loaded, and with `true` when it works again. */
   onConnectionChange: (connected: boolean) => void;
-  /** Called when the player taps a tile that can be crossed. The others do not answer. */
-  onTileSelect: (tile: Tile) => void;
+  /** Called when the player taps a building, or a tile that can be crossed. The other tiles do not answer. */
+  onSelect: (selection: Selection) => void;
 }
 
 /**
@@ -71,6 +80,8 @@ export class MapScene {
   private readonly store: TileStore;
   private readonly groundCalculator: GroundCalculator;
   private readonly resourceModels: ResourceModels;
+  private readonly cityModels: CityModels;
+  private readonly cityLabels: CityLabels;
   private readonly sun = new Sun();
   private readonly water: Water;
   private readonly drawnChunks = new Map<string, DrawnChunk>();
@@ -92,7 +103,7 @@ export class MapScene {
 
   constructor(options: MapSceneOptions) {
     this.options = options;
-    const { container, map, overview, assets } = options;
+    const { container, map, overview, world, playerId, assets } = options;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -103,9 +114,14 @@ export class MapScene {
     this.store = new TileStore(map);
     this.groundCalculator = new GroundCalculator(map, assets.relief);
     this.resourceModels = new ResourceModels(this.store, assets);
-    this.mapCamera = new MapCamera(map, this.renderer.domElement, () => this.handleViewChange());
-    this.minimap = new Minimap(options.minimap, map, overview, (x, y) => this.mapCamera.moveTo(x, y));
-    this.tapListener = new TapListener(this.renderer.domElement, (x, y) => this.selectTileAt(x, y));
+    this.cityModels = new CityModels(world, assets);
+    this.cityLabels = new CityLabels(container, world.cities, playerId);
+    const start = this.ownCity() ?? { x: map.width / 2, y: map.height / 2 };
+    this.mapCamera = new MapCamera(map, this.renderer.domElement, start, () => this.handleViewChange());
+    this.minimap = new Minimap(options.minimap, map, overview, world.cities, playerId, (x, y) =>
+      this.mapCamera.moveTo(x, y),
+    );
+    this.tapListener = new TapListener(this.renderer.domElement, (x, y) => this.selectAt(x, y));
 
     this.water = new Water(map);
     this.scene.add(new THREE.HemisphereLight('#b4c6ff', '#b89a86', 2.1));
@@ -130,6 +146,8 @@ export class MapScene {
     for (const key of [...this.drawnChunks.keys()]) this.removeChunk(key);
     this.groundCalculator.dispose();
     this.resourceModels.dispose();
+    this.cityModels.dispose();
+    this.cityLabels.dispose();
     this.water.dispose();
     this.frameCounter?.dispose();
     this.sun.dispose();
@@ -140,6 +158,12 @@ export class MapScene {
   /** Turns the view a quarter: 1 turns the map clockwise on the screen, and -1 the other way. */
   turn(direction: 1 | -1): void {
     this.mapCamera.turn(direction);
+  }
+
+  /** Puts the city of the player in the center of the screen, if they have one. */
+  goToOwnCity(): void {
+    const city = this.ownCity();
+    if (city) this.mapCamera.moveTo(city.x, city.y);
   }
 
   clearSelection(): void {
@@ -158,7 +182,10 @@ export class MapScene {
       this.minimap.draw(this.mapCamera.view());
     }
     const groundChanged = this.drawNextChunk();
-    if (viewChanged || groundChanged) this.waterInView = this.isWaterInView();
+    if (viewChanged || groundChanged) {
+      this.waterInView = this.isWaterInView();
+      this.cityLabels.update(this.mapCamera, (x, y) => this.heightAt(x, y));
+    }
 
     const shadowsChanged = this.updateShadows(seconds);
     const waterMoves = this.waterInView && seconds - this.lastFrame > CALM_FRAME_TIME * 0.9;
@@ -188,14 +215,26 @@ export class MapScene {
     return this.mapCamera.seesAny(waters);
   }
 
+  private ownCity() {
+    const { world, playerId } = this.options;
+    return world.cities.find((city) => city.playerId === playerId);
+  }
+
   private handleViewChange(): void {
     this.viewChanged = true;
   }
 
-  private selectTileAt(screenX: number, screenY: number): void {
+  private selectAt(screenX: number, screenY: number): void {
     const heightAt = (x: number, y: number) => this.heightAt(x, y);
     const highest = highestGround(this.store.map.maxElevation);
-    const point = findGround(this.mapCamera.rayThrough(screenX, screenY), highest, heightAt);
+    const ray = this.mapCamera.rayThrough(screenX, screenY);
+    const point = findGround(ray, highest, heightAt);
+    const building = this.cityModels.findAlong(ray);
+    if (building && (!point || building.distance < ray.origin.distanceTo(point))) {
+      this.clearSelection();
+      this.options.onSelect({ building });
+      return;
+    }
     if (!point) return;
 
     const x = Math.floor(point.x);
@@ -205,11 +244,13 @@ export class MapScene {
     const { terrains, passabilities } = this.store.map;
     this.tileMarker.show(x, y, heightAt);
     this.markerChanged = true;
-    this.options.onTileSelect({
-      x,
-      y,
-      terrain: terrains[this.store.terrainAt(x, y)]!,
-      passability: passabilities[this.store.passabilityAt(x, y)]!,
+    this.options.onSelect({
+      tile: {
+        x,
+        y,
+        terrain: terrains[this.store.terrainAt(x, y)]!,
+        passability: passabilities[this.store.passabilityAt(x, y)]!,
+      },
     });
   }
 
@@ -304,20 +345,22 @@ export class MapScene {
     const water = data.wetArea && this.water.createMesh(ground, data.wetArea);
     const shape = new GroundShape(data.shape);
     const resources = this.resourceModels.createMeshes(chunk, shape);
-    this.scene.add(ground.mesh, ...resources);
+    const buildings = this.cityModels.createMeshes(chunk, shape);
+    this.scene.add(ground.mesh, ...resources, ...buildings);
     if (water) this.scene.add(water);
-    this.drawnChunks.set(chunkKey(chunkX, chunkY), { shape, ground, water, resources });
+    this.drawnChunks.set(chunkKey(chunkX, chunkY), { shape, ground, water, resources, buildings });
     this.shadowsAreOld = true;
   }
 
   private removeChunk(key: string): void {
     const drawn = this.drawnChunks.get(key);
     if (!drawn) return;
-    this.scene.remove(drawn.ground.mesh, ...drawn.resources);
+    this.scene.remove(drawn.ground.mesh, ...drawn.resources, ...drawn.buildings);
     if (drawn.water) this.scene.remove(drawn.water);
     drawn.ground.dispose();
     drawn.water?.material.dispose();
     for (const mesh of drawn.resources) mesh.dispose();
+    for (const mesh of drawn.buildings) this.cityModels.remove(mesh);
     this.drawnChunks.delete(key);
     this.shadowsAreOld = true;
   }
