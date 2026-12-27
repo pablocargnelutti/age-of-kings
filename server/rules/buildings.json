@@ -1,6 +1,8 @@
 [
   {
     "id": "townCenter",
+    "name": "Town center",
+    "model": "townCenter",
     "buildable": false,
     "size": { "x": 4, "y": 4 },
     "terrains": ["valley", "snow"],
@@ -9,6 +11,8 @@
   },
   {
     "id": "house",
+    "name": "House",
+    "model": "house",
     "buildable": true,
     "size": { "x": 2, "y": 2 },
     "terrains": ["valley", "snow"],
@@ -17,6 +21,8 @@
   },
   {
     "id": "workshop",
+    "name": "Workshop",
+    "model": "workshop",
     "buildable": true,
     "size": { "x": 3, "y": 3 },
     "terrains": ["valley", "snow"],
@@ -25,6 +31,8 @@
   },
   {
     "id": "farm",
+    "name": "Farm",
+    "model": "farm",
     "buildable": true,
     "size": { "x": 4, "y": 4 },
     "terrains": ["valley", "snow"],
@@ -39,6 +47,8 @@
   },
   {
     "id": "lumberCamp",
+    "name": "Lumber camp",
+    "model": "lumberCamp",
     "buildable": true,
     "size": { "x": 3, "y": 3 },
     "terrains": ["valley", "snow"],
@@ -55,6 +65,8 @@
   },
   {
     "id": "watchtower",
+    "name": "Watchtower",
+    "model": "watchtower",
     "buildable": true,
     "size": { "x": 2, "y": 2 },
     "terrains": ["valley", "snow"],

@@ -14,6 +14,7 @@ import type {
   CityEconomy,
   CityProblem,
   CityRules,
+  ResourceType,
 } from './cityTypes.ts';
 import {
   extendsCity,
@@ -73,12 +74,14 @@ export class CityError extends Error {
 export class Cities {
   private readonly map: GameMap;
   private readonly buildingTypes: BuildingType[];
+  private readonly resources: ResourceType[];
   private readonly rules: CityRules;
 
   /** Fails if a building names an unknown terrain or resource, or if the first one does not fit in a start of the map. */
-  constructor(map: GameMap, buildingTypes: BuildingType[], rules: CityRules) {
+  constructor(map: GameMap, buildingTypes: BuildingType[], resources: ResourceType[], rules: CityRules) {
     this.map = map;
     this.buildingTypes = buildingTypes;
+    this.resources = resources;
     this.rules = rules;
 
     const terrainIds = map.getSummary().terrains.map(({ id }) => id);
@@ -123,6 +126,7 @@ export class Cities {
     const { minGapBetweenBuildings, maxGapBetweenBuildings, firstBuilding } = this.rules;
     return {
       buildingTypes: this.buildingTypes,
+      resources: this.resources,
       gapRules: { minGapBetweenBuildings, maxGapBetweenBuildings },
       firstBuilding: firstBuilding.id,
       cities,
@@ -298,7 +302,7 @@ export class Cities {
     });
     const saved = new Map(found.stock.map(({ resource, amount }) => [resource, amount]));
     const stock = Object.fromEntries(
-      Object.entries(this.rules.startingStock).map(([resource, amount]) => [resource, saved.get(resource) ?? amount]),
+      this.resources.map(({ id, startingAmount }) => [id, saved.get(id) ?? startingAmount]),
     );
     const { id, x, y, stockCountedAt } = found;
     // Another request that started later may have been saved first.
@@ -308,15 +312,13 @@ export class Cities {
 
   /** Fails if a building names a resource that does not exist. */
   private checkResources(): void {
-    const stockIds = Object.keys(this.rules.startingStock);
+    const stockIds = this.resources.map(({ id }) => id);
     const mapIds = this.map.getSummary().resources.map(({ id }) => id);
     for (const { id, cost, storage, work } of this.buildingTypes) {
       const used = [...Object.keys(cost), ...Object.keys(storage), ...(work ? [work.produces] : [])];
       const unknown = used.find((resource) => !stockIds.includes(resource));
       if (unknown) {
-        throw new GameFileError(
-          `buildings.json: "${id}" has the resource "${unknown}", which is not in "startingStock" of cities.json`,
-        );
+        throw new GameFileError(`buildings.json: "${id}" has the resource "${unknown}", which is not in resources.json`);
       }
       const gathered = work?.gathers?.mapResource;
       if (gathered !== undefined && !mapIds.includes(gathered)) {

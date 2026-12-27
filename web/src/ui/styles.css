@@ -187,7 +187,11 @@ body {
   left: 50%;
   display: flex;
   gap: 16px;
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px);
   padding: 4px 14px;
+  /* With many resources, it slides on a phone. */
+  overflow-x: auto;
   border-radius: 6px;
   background: rgb(20 30 40 / 75%);
   translate: -50%;
@@ -422,7 +426,7 @@ body {
   height: 18px;
 }
 
-.building-list .cost .is-missing {
+.building-list .is-missing {
   color: #ffab9f;
 }
 

@@ -198,15 +198,16 @@ The numbers of the game are in `server/rules/`. Change them and restart the serv
 
 | File | Contents |
 |---|---|
-| `buildings.json` | Types of buildings: size in tiles, terrains where they can stand, `buildSeconds` in real time, and whether players can build them (`buildable`). Optional: `cost`, `storage`, `work` and `maxDistanceFromCenter` |
-| `cities.json` | `firstBuilding`, `people` and `startingStock`, which every city has from the beginning, and `minDistanceBetweenCities`, in tiles between centers. `minGapBetweenBuildings` and `maxGapBetweenBuildings`, in free tiles between edges |
+| `buildings.json` | Types of buildings: `name` for the players, `model`, size in tiles, terrains where they can stand, `buildSeconds` in real time, and whether players can build them (`buildable`). Optional: `cost`, `storage`, `work` and `maxDistanceFromCenter` |
+| `resources.json` | What cities keep: `name` for the players, `startingAmount` of a new city and, optionally, `icon` |
+| `cities.json` | `firstBuilding` and `people`, which every city has from the beginning, and `minDistanceBetweenCities`, in tiles between centers. `minGapBetweenBuildings` and `maxGapBetweenBuildings`, in free tiles between edges |
 
 - A player gets their city the first time they enter the game, in one of the free starts, by chance. A start is
   free if every city is at least `minDistanceBetweenCities` away and nobody has built there. If none is free, the player can only look around.
 - Changes do not move the cities that already exist, nor the end of a construction that has already started.
 - A building needs `minGapBetweenBuildings` free tiles to any other, and `maxGapBetweenBuildings` at most to one of the same city.
 - `cost` is what the city pays when it starts to build, and `storage` is what it can keep once the building is finished.
-  Their resources are the ones of `startingStock`.
+  Their resources are the ones of `resources.json`.
 - `work` says what people do in a building. It makes `perMinuteWithOneWorker` × workers ^ `workerExponent` per minute:
   with 3 and 0.85, one person makes 3, four make 9.7 and eight make 17.6. With an exponent of 1, all of them add the same.
 - `gathers`, inside `work`, is for buildings that need a resource of the map: one tile of it for each worker, at `reach`
@@ -215,5 +216,32 @@ The numbers of the game are in `server/rules/`. Change them and restart the serv
   The city does not grow from it.
 - After changing these numbers, what a city makes is calculated with the new ones since the last time that the player built,
   demolished or moved workers.
-- A new type of building also needs a model, in `web/src/map/buildingModels.ts`, and a name, in `web/src/ui/buildingTexts.ts`.
-  Without a model, it is not drawn.
+- `model` is the name of a 3D model of `web/src/map/buildingModels.ts`: `townCenter`, `house`, `workshop`, `farm`,
+  `lumberCamp` or `watchtower`. Several buildings can share one. A building whose model does not exist cannot be chosen,
+  and the list of buildings and the tests of the web client say so.
+- `icon` is the name of an icon of `web/src/ui/ResourceIcon.tsx`: `wheat` or `log`. Without it, a resource shows a sack.
+
+A new building that makes a new resource only needs these files. First, the resource in `resources.json`:
+
+```json
+{ "id": "honey", "name": "Honey", "startingAmount": 0 }
+```
+
+And then the building in `buildings.json`:
+
+```json
+{
+  "id": "apiary",
+  "name": "Apiary",
+  "model": "workshop",
+  "buildable": true,
+  "size": { "x": 3, "y": 3 },
+  "terrains": ["valley"],
+  "buildSeconds": 60,
+  "cost": { "wood": 10 },
+  "storage": { "honey": 50 },
+  "work": { "produces": "honey", "maxWorkers": 4, "perMinuteWithOneWorker": 5, "workerExponent": 1 }
+}
+```
+
+The `id` is what the database saves, so changing it takes away the buildings that already exist. The `name` can change at any time.

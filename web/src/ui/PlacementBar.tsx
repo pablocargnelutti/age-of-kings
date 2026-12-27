@@ -1,9 +1,11 @@
-import type { CityProblem } from '../api/cityApi.ts';
+import type { BuildingType, CityProblem } from '../api/cityApi.ts';
 import type { Placement } from '../map/BuildingPlacer.ts';
-import { BUILDING_PROBLEMS, buildingName } from './buildingTexts.ts';
+import { BUILDING_PROBLEMS } from './buildingTexts.ts';
+import { nameOf } from './names.ts';
 
 export interface PlacementBarProps {
   placement: Placement;
+  buildingTypes: BuildingType[];
   /** Why it cannot be built there, if so. */
   problem: CityProblem | 'noAnswer' | undefined;
   onTurn: () => void;
@@ -12,11 +14,11 @@ export interface PlacementBarProps {
 }
 
 /** Takes the place of the HUD while the player looks for a place for a building. */
-export function PlacementBar({ placement, problem, onTurn, onConfirm, onCancel }: PlacementBarProps) {
+export function PlacementBar({ placement, buildingTypes, problem, onTurn, onConfirm, onCancel }: PlacementBarProps) {
   return (
     <section className="placement-bar" aria-label="New building">
       <div>
-        <h2>{buildingName(placement.type)}</h2>
+        <h2>{nameOf(buildingTypes, placement.type)}</h2>
         <p role="status" className={problem ? 'is-problem' : undefined}>
           {problem ? (
             BUILDING_PROBLEMS[problem]

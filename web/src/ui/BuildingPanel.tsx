@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { type BuildingType, type CityEconomy, demolish, getCityProblem } from '../api/cityApi.ts';
+import { type BuildingType, type CityEconomy, demolish, getCityProblem, type ResourceType } from '../api/cityApi.ts';
 import type { PlacedBuilding } from '../map/CityModels.ts';
-import { BUILDING_PROBLEMS, buildingName } from './buildingTexts.ts';
+import { BUILDING_PROBLEMS } from './buildingTexts.ts';
 import { formatDuration } from './formatDuration.ts';
+import { nameOf } from './names.ts';
 import { WorkerControls } from './WorkerControls.tsx';
 
 export interface BuildingPanelProps extends PlacedBuilding {
   buildingTypes: BuildingType[];
+  resources: ResourceType[];
   /** Whether the player owns it and it can be demolished. */
   canDemolish: boolean;
   /** The one of the player who is looking, who may not own this building. */
@@ -18,7 +20,7 @@ export interface BuildingPanelProps extends PlacedBuilding {
 
 /** What the player can see about the selected building. */
 export function BuildingPanel(props: BuildingPanelProps) {
-  const { building, city, buildingTypes, canDemolish, economy, onEconomyChange, onDemolished, onClose } = props;
+  const { building, city, buildingTypes, resources, canDemolish, economy, onEconomyChange, onDemolished, onClose } = props;
   const secondsLeft = useSecondsUntil(building.finishesAt);
   const type = buildingTypes.find(({ id }) => id === building.type);
   const workplace = economy?.workplaces.find(({ buildingId }) => buildingId === building.id);
@@ -27,7 +29,7 @@ export function BuildingPanel(props: BuildingPanelProps) {
       <button type="button" className="close" aria-label="Close" onClick={onClose}>
         ×
       </button>
-      <h2>{buildingName(building.type)}</h2>
+      <h2>{nameOf(buildingTypes, building.type)}</h2>
       {type && secondsLeft > 0 && (
         <>
           <p>Under construction: {formatDuration(secondsLeft)} left</p>
@@ -38,6 +40,7 @@ export function BuildingPanel(props: BuildingPanelProps) {
         <WorkerControls
           workplace={workplace}
           economy={economy}
+          resources={resources}
           typeMaxWorkers={type.work.maxWorkers}
           onEconomyChange={onEconomyChange}
         />

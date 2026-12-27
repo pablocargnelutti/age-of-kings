@@ -1,7 +1,6 @@
 {
   "firstBuilding": "townCenter",
   "people": 10,
-  "startingStock": { "food": 0, "wood": 100 },
   "minDistanceBetweenCities": 60,
   "minGapBetweenBuildings": 1,
   "maxGapBetweenBuildings": 3

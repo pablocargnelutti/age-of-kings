@@ -139,6 +139,8 @@ test('the stock stops at the capacity, which includes only finished buildings', 
 test('counts apart the time before and after a building that makes room', () => {
   const type = (changes: Partial<BuildingType>): BuildingType => ({
     id: '',
+    name: '',
+    model: '',
     buildable: true,
     size: { x: 1, y: 1 },
     terrains: [],

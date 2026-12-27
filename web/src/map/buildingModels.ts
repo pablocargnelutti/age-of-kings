@@ -24,7 +24,7 @@ const BARK = '#7a4b2c';
 const CUT_WOOD = '#ecc58c';
 const MOSS_TILES = '#6f9150';
 
-/** The model of each type of building, by its id in `rules/buildings.json`. They look to positive z. */
+/** The models that `rules/buildings.json` can use, by the name it gives them in "model". They look to positive z. */
 const MODELS: Record<string, () => THREE.BufferGeometry> = {
   townCenter: createTownCenter,
   house: createHouse,
@@ -34,9 +34,9 @@ const MODELS: Record<string, () => THREE.BufferGeometry> = {
   watchtower: createWatchtower,
 };
 
-/** Returns `undefined` if the type has no model yet. */
-export function createBuildingModel(typeId: string): THREE.BufferGeometry | undefined {
-  return MODELS[typeId]?.();
+/** Returns `undefined` if there is no model with that name. */
+export function createBuildingModel(name: string): THREE.BufferGeometry | undefined {
+  return MODELS[name]?.();
 }
 
 /** The wooden frame around a building under construction. */

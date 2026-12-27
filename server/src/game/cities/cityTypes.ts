@@ -1,7 +1,18 @@
 import type { MapPlace } from '../map/mapTypes.ts';
 
-/** How much there is of each resource, by its id. The ids are the ones of `startingStock` in `rules/cities.json`. */
+/** How much there is of each resource, by its id. The ids are the ones of `rules/resources.json`. */
 export type Amounts = Record<string, number>;
+
+/** A resource that cities keep, as `rules/resources.json` describes it. What the map has is another list. */
+export interface ResourceType {
+  id: string;
+  /** What players read. */
+  name: string;
+  /** Name of an icon of the web client, which has another one for the resources without it. */
+  icon?: string;
+  /** What a new city has. */
+  startingAmount: number;
+}
 
 /** What people do in a building. */
 export interface Work {
@@ -23,6 +34,10 @@ export interface Work {
 /** A kind of building, as `rules/buildings.json` describes it. */
 export interface BuildingType {
   id: string;
+  /** What players read. */
+  name: string;
+  /** Name of a 3D model of the web client. Several types can share one. */
+  model: string;
   /** Whether players can build it. The first building of a city is given, not built. */
   buildable: boolean;
   /** Tiles it takes up, before turning it. */
@@ -60,8 +75,6 @@ export interface CityRules extends GapRules {
   minDistanceBetweenCities: number;
   /** Everybody who lives in a city. For now, it does not change. */
   people: number;
-  /** What a new city has. It also decides which resources exist. */
-  startingStock: Amounts;
 }
 
 /** Where a building stands: the tile of its corner with the lowest x and y, and its direction. */
@@ -121,6 +134,7 @@ export interface Workplace {
 
 export interface CitiesSummary {
   buildingTypes: BuildingType[];
+  resources: ResourceType[];
   gapRules: GapRules;
   /** Id of the type that every city has on its center. It cannot be demolished. */
   firstBuilding: string;

@@ -113,7 +113,7 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
     <main>
       <div ref={container} className="map" />
       <h1 className="map-name">{map.name}</h1>
-      {economy && <ResourceBar economy={economy} />}
+      {economy && <ResourceBar economy={economy} resources={world.resources} />}
       <div className="notices" role="status">
         {!connected && <p>Connection lost. Trying again…</p>}
         {!hasCity && <p>This world is full, so you have no city yet. You can look around.</p>}
@@ -124,6 +124,7 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
           key={selection.building.building.id}
           {...selection.building}
           buildingTypes={world.buildingTypes}
+          resources={world.resources}
           canDemolish={
             selection.building.city.playerId === playerId && selection.building.building.type !== world.firstBuilding
           }
@@ -140,6 +141,7 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
       {placement && (
         <PlacementBar
           placement={placement}
+          buildingTypes={world.buildingTypes}
           problem={buildProblem ?? placement.problem}
           onTurn={() => scene.current?.turnPlacement()}
           onConfirm={() => void confirmPlacement(placement)}

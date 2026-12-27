@@ -16,6 +16,7 @@ export type {
   BuildingType,
   CityProblem,
   GapRules,
+  ResourceType,
   SpotProblem,
   Workplace,
 } from '../../../server/src/game/cities/cityTypes.ts';

@@ -131,7 +131,7 @@ La **cuenta** es quién eres: email y contraseña. El **jugador** es quién eres
 - **Un edificio en construcción no produce ni guarda.** El cálculo separa el tiempo de antes y de después de que se termina.
 - **Cada cambio bloquea la fila de su ciudad**, para que dos pedidos a la vez no gasten la misma madera ni usen a la misma persona.
 - **La gente no se guarda una por una.** Cada edificio guarda cuántos trabajan en él; los libres son el resto.
-- **Los recursos que existen son los de `startingStock`**, en `cities.json`. Son otra lista que la de `maps/resources.json`, que dice qué hay en el mapa.
+- **Los recursos que existen son los de `rules/resources.json`**. Son otra lista que la de `maps/resources.json`, que dice qué hay en el mapa.
 - **Solo el dueño ve su economía.** Va en `GET /api/cities/mine/economy`, aparte de `GET /api/cities`, que ven todos.
 - **El web cuenta solo los segundos.** El server envía la cantidad, la producción y la capacidad, y el web suma. Vuelve a preguntar cuando se termina un edificio.
 
@@ -140,7 +140,8 @@ La **cuenta** es quién eres: email y contraseña. El **jugador** es quién eres
 Que las configuraciones estén en archivos fáciles de cambiar está **decidido**. Las carpetas están **en uso**.
 
 - **`maps/`** tiene lo que depende del mapa, como los lugares de inicio.
-- **`rules/`** tiene los números que valen para cualquier mapa, con un archivo por tema: `buildings.json`, `cities.json`.
+- **`rules/`** tiene los números que valen para cualquier mapa, con un archivo por tema: `buildings.json`, `resources.json`, `cities.json`.
+- **Un edificio o un recurso nuevo no necesita código** (**decidido**). Su nombre, su modelo y lo que produce están en el JSON. El código no pregunta nunca por el id de un edificio: pregunta por sus propiedades. Solo hace falta programar un modelo o un icono que todavía no exista.
 - **Se leen al arrancar.** Si algo está mal, el server no arranca y dice el archivo y el dato.
 - **`game/files/` los lee** y comprueba la forma de cada dato. Qué significan lo sabe la carpeta de cada tema.
 

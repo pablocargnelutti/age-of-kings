@@ -1,6 +1,6 @@
 import { GameFileError } from '../files/GameFileError.ts';
 import { asBoolean, asList, asObject, asPositiveNumber, asString, asWholeNumber, readJson } from '../files/jsonFile.ts';
-import type { Amounts, BuildingType, CityRules, Work } from './cityTypes.ts';
+import type { Amounts, BuildingType, CityRules, ResourceType, Work } from './cityTypes.ts';
 
 export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
   const types = asList(await readJson(file), `${file}:`).map((item, index): BuildingType => {
@@ -10,6 +10,8 @@ export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
     const terrains = asList(entry.terrains, `${file}: "terrains" of "${id}"`);
     const type: BuildingType = {
       id,
+      name: asString(entry.name, `${file}: "name" of "${id}"`),
+      model: asString(entry.model, `${file}: "model" of "${id}"`),
       buildable: asBoolean(entry.buildable, `${file}: "buildable" of "${id}"`),
       size: {
         x: asWholeNumber(size.x, `${file}: "size.x" of "${id}"`, 1),
@@ -27,10 +29,24 @@ export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
     }
     return type;
   });
-  types.forEach(({ id }, index) => {
-    if (types.findIndex((type) => type.id === id) !== index) throw new GameFileError(`${file}: "${id}" is repeated`);
-  });
+  assertUniqueIds(types, file);
   return types;
+}
+
+export async function readResourceTypes(file: string): Promise<ResourceType[]> {
+  const resources = asList(await readJson(file), `${file}:`).map((item, index): ResourceType => {
+    const entry = asObject(item, `${file}: entry ${index}`);
+    const id = asString(entry.id, `${file}: "id" of entry ${index}`);
+    const resource: ResourceType = {
+      id,
+      name: asString(entry.name, `${file}: "name" of "${id}"`),
+      startingAmount: asWholeNumber(entry.startingAmount, `${file}: "startingAmount" of "${id}"`),
+    };
+    if (entry.icon !== undefined) resource.icon = asString(entry.icon, `${file}: "icon" of "${id}"`);
+    return resource;
+  });
+  assertUniqueIds(resources, file);
+  return resources;
 }
 
 export async function readCityRules(file: string, buildingTypes: BuildingType[]): Promise<CityRules> {
@@ -43,7 +59,6 @@ export async function readCityRules(file: string, buildingTypes: BuildingType[])
     firstBuilding,
     minDistanceBetweenCities: asWholeNumber(rules.minDistanceBetweenCities, `${file}: "minDistanceBetweenCities"`, 1),
     people: asWholeNumber(rules.people, `${file}: "people"`),
-    startingStock: readAmounts(rules.startingStock, `${file}: "startingStock"`),
     minGapBetweenBuildings,
     // With a smaller number, no place would be good.
     maxGapBetweenBuildings: asWholeNumber(
@@ -52,6 +67,12 @@ export async function readCityRules(file: string, buildingTypes: BuildingType[])
       minGapBetweenBuildings,
     ),
   };
+}
+
+function assertUniqueIds(things: { id: string }[], file: string): void {
+  things.forEach(({ id }, index) => {
+    if (things.findIndex((other) => other.id === id) !== index) throw new GameFileError(`${file}: "${id}" is repeated`);
+  });
 }
 
 function readAmounts(value: unknown, label: string): Amounts {

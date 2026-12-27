@@ -1,20 +1,21 @@
-import { type CityEconomy, stockAt } from '../api/cityApi.ts';
+import { type CityEconomy, type ResourceType, stockAt } from '../api/cityApi.ts';
 import { formatRate } from './formatRate.ts';
-import { ResourceIcon, resourceName } from './resourceTexts.tsx';
+import { nameOf } from './names.ts';
+import { ResourceIcon } from './ResourceIcon.tsx';
 import { useNow } from './useNow.ts';
 
 /** What the city of the player has. It counts what is made meanwhile without asking the server. */
-export function ResourceBar({ economy }: { economy: CityEconomy }) {
+export function ResourceBar({ economy, resources }: { economy: CityEconomy; resources: ResourceType[] }) {
   const now = useNow(economy.stock.some(({ perMinute }) => perMinute > 0));
   return (
     <section className="resource-bar" aria-label="Resources">
       {economy.stock.map((item) => {
         const amount = Math.floor(stockAt(economy, item.resource, now));
         const isFull = amount >= item.capacity;
-        const name = resourceName(item.resource);
+        const name = nameOf(resources, item.resource);
         return (
           <p key={item.resource} title={`${name}: ${amount} of ${item.capacity}`} className={isFull ? 'is-full' : undefined}>
-            <ResourceIcon resourceId={item.resource} />
+            <ResourceIcon resources={resources} id={item.resource} />
             <span className="visually-hidden">{name}</span>
             <span>
               <strong>{amount}</strong> / {item.capacity}

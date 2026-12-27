@@ -1,19 +1,21 @@
 import { useRef, useState } from 'react';
-import { assignWorkers, type CityEconomy, getCityProblem, type Workplace } from '../api/cityApi.ts';
+import { assignWorkers, type CityEconomy, getCityProblem, type ResourceType, type Workplace } from '../api/cityApi.ts';
 import { BUILDING_PROBLEMS } from './buildingTexts.ts';
 import { formatRate } from './formatRate.ts';
-import { resourceName } from './resourceTexts.tsx';
+import { nameOf } from './names.ts';
 
 export interface WorkerControlsProps {
   workplace: Workplace;
   economy: CityEconomy;
+  resources: ResourceType[];
   /** What the type of building admits. The place can admit fewer. */
   typeMaxWorkers: number;
   onEconomyChange: (economy: CityEconomy) => void;
 }
 
 /** Puts people to work in a building of the player, or takes them out. */
-export function WorkerControls({ workplace, economy, typeMaxWorkers, onEconomyChange }: WorkerControlsProps) {
+export function WorkerControls(props: WorkerControlsProps) {
+  const { workplace, economy, resources, typeMaxWorkers, onEconomyChange } = props;
   const { buildingId, produces, maxWorkers, perMinute } = workplace;
   /** What the player asked for, until the server answers. */
   const [wanted, setWanted] = useState<number>();
@@ -63,9 +65,9 @@ export function WorkerControls({ workplace, economy, typeMaxWorkers, onEconomyCh
         </button>
       </div>
       <p>
-        {resourceName(produces)}: +{formatRate(perMinute)} per minute
+        {nameOf(resources, produces)}: +{formatRate(perMinute)} per minute
       </p>
-      {maxWorkers < typeMaxWorkers && <p>There is not enough {produces} around for more workers.</p>}
+      {maxWorkers < typeMaxWorkers && <p>There is not enough {nameOf(resources, produces).toLowerCase()} around for more workers.</p>}
       {workers < maxWorkers && workers >= most && <p>Everybody in your city is already working.</p>}
       {problem && <p role="alert">{problem}</p>}
     </div>
