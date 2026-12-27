@@ -93,6 +93,7 @@ function assertNear(actual: number, expected: number): void {
 
 test('a new city has its people free and its starting stock', async () => {
   const [center] = (await cities.getSummary(database)).cities[0]!.buildings;
+  const { buildingTypes } = await cities.getSummary(database);
   assert.deepEqual(await cities.getEconomy(database, ana, minute(5)), {
     people: 10,
     freePeople: 10,
@@ -103,7 +104,7 @@ test('a new city has its people free and its starting stock', async () => {
     workplaces: [],
     studyPlaces: [{ buildingId: center!.id, buildingType: 'townCenter', current: null }],
     researched: [],
-    buildTimeFactor: 1,
+    buildingTypes,
     secondsToNextChange: null,
   });
 });

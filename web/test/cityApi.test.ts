@@ -12,7 +12,7 @@ const economy: CityEconomy = {
   workplaces: [],
   studyPlaces: [],
   researched: [],
-  buildTimeFactor: 1,
+  buildingTypes: [],
   countedAt: 0,
   changesAt: undefined,
 };

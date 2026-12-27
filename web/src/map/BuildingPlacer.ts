@@ -65,10 +65,9 @@ export class BuildingPlacer {
   }
 
   /** Shows a building in the closest good place to a point, or right there if there is none. */
-  start(typeId: string, x: number, y: number, heightAt: HeightAt): void {
-    const type = this.world.buildingTypes.find(({ id }) => id === typeId);
-    const geometry = this.models.getGeometry(typeId);
-    if (!type || !geometry) return;
+  start(type: BuildingType, x: number, y: number, heightAt: HeightAt): void {
+    const geometry = this.models.getGeometry(type.id);
+    if (!geometry) return;
     this.type = type;
     this.model.geometry = geometry;
     this.group.visible = true;

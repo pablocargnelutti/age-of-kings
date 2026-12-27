@@ -119,8 +119,8 @@ export interface CityEconomy {
   studyPlaces: StudyPlace[];
   /** Ids of the research that the player has finished. */
   researched: string[];
-  /** What to multiply the `buildSeconds` of a type by, for what is built now. */
-  buildTimeFactor: number;
+  /** Every type of building with what the player has gained with their research until now. */
+  buildingTypes: BuildingType[];
   /** Until the next building or research is finished, which changes the rest, or `null` if there is none. */
   secondsToNextChange: number | null;
 }
@@ -152,6 +152,7 @@ export interface StudyPlace {
 }
 
 export interface CitiesSummary {
+  /** As the rules describe them. The ones of each player are in their `CityEconomy`. */
   buildingTypes: BuildingType[];
   researchTypes: ResearchType[];
   resources: ResourceType[];

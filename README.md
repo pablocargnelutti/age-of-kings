@@ -248,9 +248,19 @@ A research looks like this one. It is studied in any finished building of the ty
 
 - `researchers` are the free people that it occupies until it is finished.
 - What it allows is not here: each building says in its own `requires` which research it needs.
-- `effects` are changes in percent, and those of the same type add up. `production` is what the city makes and `storage` what
-  it can keep, both of a `resource`, or of all of them without it. `buildTime` is how long the next constructions take,
-  so -20 is a fifth less.
+- `effects` change the numbers of `buildings.json` for the player who has the research. Without them, it only serves as a
+  requirement. Those of the same type add up, and all of them accept a `building`, to change only that type:
+
+| `type` | What it changes | How much |
+|---|---|---|
+| `buildTime` | How long the next constructions take | `percent`: -5 is 5 % less |
+| `cost` | What it costs to build. With `resource`, only that one | `percent` |
+| `production` | What people make. With `resource`, only that one | `percent` |
+| `storage` | What the city can keep. With `resource`, only that one | `percent` |
+| `maxWorkers` | How many more people can work in each building | `amount`: 2 is two more |
+
+For example, `{ "type": "buildTime", "building": "house", "percent": -5 }`. Times, costs and storage are rounded.
+
 - `icon` is the name of an icon of `web/src/ui/ResearchIcon.tsx`: `hammer`, `wheat`, `axe`, `saw`, `chest`, `tower` or
   `book`. Without it, a research shows a scroll.
 - The server refuses to start if something can never be studied, for example because two of them need each other.

@@ -4,7 +4,7 @@ import type { GameMap } from '../map/GameMap.ts';
 import type { MapPlace } from '../map/mapTypes.ts';
 import { findPlayerNames } from '../players/players.ts';
 import type { Player } from '../players/playerTypes.ts';
-import { findEffects, measureFactor } from '../research/effects.ts';
+import { findEffects } from '../research/effects.ts';
 import { cancelResearch, findPlayerResearch, savePlayerResearch } from '../research/playerResearch.ts';
 import type { PlayerResearch, ResearchType, TimedEffect } from '../research/researchTypes.ts';
 import { checkResearch } from './checkResearch.ts';
@@ -21,6 +21,7 @@ import type {
   ResourceType,
   StudyPlace,
 } from './cityTypes.ts';
+import { improveBuilding } from './improveBuilding.ts';
 import {
   extendsCity,
   findGapProblem,
@@ -204,11 +205,12 @@ export class Cities {
       const problem = findGapProblem(this.rules, type, getFootprint(type, request), city, nearby, others);
       if (problem) throw new CityError(problem);
 
-      pay(city, type.cost);
+      const { cost, buildSeconds } = improveBuilding(type, city.effects, now);
+      pay(city, cost);
       await saveStock(transaction, city);
 
       const { x, y, turn } = request;
-      const finishedAt = new Date(now.getTime() + type.buildSeconds * measureFactor(city.effects, 'buildTime', now) * 1000);
+      const finishedAt = new Date(now.getTime() + buildSeconds * 1000);
       const building = await transaction.building.create({
         data: { cityId: city.id, type: type.id, x, y, turn, createdAt: now, finishedAt },
         select: BUILDING_FIELDS,
@@ -305,17 +307,18 @@ export class Cities {
 
   private describeEconomy(city: OwnCity, now: Date): CityEconomy {
     const { buildings, stock, research, effects } = city;
-    const workplaces = buildings.flatMap(({ id, type: { work }, workers, workerLimit, finishedAt }) =>
-      work && finishedAt <= now
+    const workplaces = buildings.flatMap(({ id, type, workers, workerLimit, finishedAt }) => {
+      const { work } = improveBuilding(type, effects, now);
+      return work && finishedAt <= now
         ? {
             buildingId: id,
             produces: work.produces,
             workers,
             maxWorkers: workerLimit,
-            perMinute: measureProduction(work, workers) * measureFactor(effects, 'production', now, work.produces),
+            perMinute: measureProduction(work, workers),
           }
-        : [],
-    );
+        : [];
+    });
     const studyPlaces = buildings.flatMap(({ id, type, finishedAt }): StudyPlace[] => {
       if (finishedAt > now || !this.researchTypes.some(({ studiedAt }) => studiedAt === type.id)) return [];
       const study = findStudy(city, id, now);
@@ -335,7 +338,7 @@ export class Cities {
       workplaces,
       studyPlaces,
       researched: research.filter(({ finishedAt }) => finishedAt <= now).map((known) => known.research),
-      buildTimeFactor: measureFactor(effects, 'buildTime', now),
+      buildingTypes: this.buildingTypes.map((type) => improveBuilding(type, effects, now)),
       secondsToNextChange: waits.length > 0 ? Math.min(...waits) : null,
     };
   }
@@ -364,10 +367,12 @@ export class Cities {
     });
     if (!found) throw new CityError('noCity');
 
+    const research = await findPlayerResearch(database, player);
+    const effects = findEffects(this.researchTypes, research);
     const buildings = found.buildings.flatMap((building): OwnBuilding[] => {
       const type = this.findType(building.type);
       if (!type) return [];
-      const workerLimit = findWorkerLimit(this.map, type, getFootprint(type, building));
+      const workerLimit = findWorkerLimit(this.map, improveBuilding(type, effects, now), getFootprint(type, building));
       // The rules may have changed since they were assigned.
       const workers = Math.min(building.workers, workerLimit);
       return [{ id: building.id, type, finishedAt: building.finishedAt, workers, workerLimit }];
@@ -376,8 +381,6 @@ export class Cities {
     const stock = Object.fromEntries(
       this.resources.map(({ id, startingAmount }) => [id, saved.get(id) ?? startingAmount]),
     );
-    const research = await findPlayerResearch(database, player);
-    const effects = findEffects(this.researchTypes, research);
     const { id, x, y, stockCountedAt } = found;
     // Another request that started later may have been saved first.
     const countedAt = stockCountedAt > now ? stockCountedAt : now;

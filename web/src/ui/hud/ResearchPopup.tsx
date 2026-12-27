@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   cancelResearch,
+  type CitiesSummary,
   type CityEconomy,
   getCityProblem,
   type ResearchEffect,
@@ -109,7 +110,7 @@ function ResearchCard({ type, state, game, economy, now, isWaiting, onStart, onC
       {type.description && <p>{type.description}</p>}
       <ul className="gains">
         {type.effects.map((effect, index) => (
-          <li key={index}>{describeEffect(effect, (id) => nameOf(resources, id).toLowerCase())}</li>
+          <li key={index}>{describeEffect(effect, game.world)}</li>
         ))}
         {allowed.map(({ id, name }) => (
           <li key={id}>Allows: {name}</li>
@@ -200,9 +201,19 @@ function describeObstacle(state: ResearchState, building: string, nameResearch: 
   }
 }
 
-function describeEffect(effect: ResearchEffect, nameResource: (id: string) => string): string {
+function describeEffect(effect: ResearchEffect, { buildingTypes, resources }: CitiesSummary): string {
+  const place = effect.building === undefined ? '' : ` (${nameOf(buildingTypes, effect.building)})`;
+  if (effect.type === 'maxWorkers') return `+${effect.amount} workers${place || ' in every building'}`;
+
   const change = `${effect.percent < 0 ? '−' : '+'}${Math.abs(effect.percent)} %`;
-  if (effect.type === 'buildTime') return `${change} construction time`;
-  const of = effect.resource === undefined ? 'every resource' : nameResource(effect.resource);
-  return effect.type === 'storage' ? `${change} room for ${of}` : `${change} ${of} made`;
+  if (effect.type === 'buildTime') return `${change} construction time${place}`;
+  const resource = effect.resource === undefined ? 'every resource' : nameOf(resources, effect.resource).toLowerCase();
+  switch (effect.type) {
+    case 'production':
+      return `${change} ${resource} made${place}`;
+    case 'storage':
+      return `${change} room for ${resource}${place}`;
+    case 'cost':
+      return `${change} ${effect.resource === undefined ? '' : `${resource} `}cost to build${place}`;
+  }
 }

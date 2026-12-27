@@ -9,18 +9,22 @@ export function findEffects(researchTypes: ResearchType[], known: PlayerResearch
   });
 }
 
-/** What to multiply by at a moment: 1.2 with 20 % more. `resource` is for the effects that depend on it. */
+/** What to multiply by: 1.2 with 20 % more. `resource` is for the effects that depend on it. */
 export function measureFactor(
-  effects: TimedEffect[],
-  type: ResearchEffect['type'],
-  at: Date,
+  effects: ResearchEffect[],
+  type: Exclude<ResearchEffect['type'], 'maxWorkers'>,
   resource?: string,
 ): number {
   let percent = 100;
-  for (const { effect, since } of effects) {
-    if (effect.type !== type || since > at) continue;
+  for (const effect of effects) {
+    if (effect.type === 'maxWorkers' || effect.type !== type) continue;
     if (effect.type !== 'buildTime' && effect.resource !== undefined && effect.resource !== resource) continue;
     percent += effect.percent;
   }
   return Math.max(0, percent) / 100;
+}
+
+/** The total of the effects that add a number instead of a percent. */
+export function addAmounts(effects: ResearchEffect[], type: 'maxWorkers'): number {
+  return effects.reduce((total, effect) => (effect.type === type ? total + effect.amount : total), 0);
 }

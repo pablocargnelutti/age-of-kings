@@ -33,17 +33,25 @@ function readEffects(value: unknown, label: string): ResearchEffect[] {
   if (!Array.isArray(value)) throw new GameFileError(`${label} must be a list`);
   return value.map((item: unknown): ResearchEffect => {
     const entry = asObject(item, `${label}: each one`);
-    const percent = asWholeNumber(entry.percent, `${label}, "percent",`, -100);
+    const building =
+      entry.building === undefined ? {} : { building: asString(entry.building, `${label}, "building",`) };
+    const readPercent = () => asWholeNumber(entry.percent, `${label}, "percent",`, -100);
     switch (entry.type) {
       case 'production':
-      case 'storage': {
-        if (entry.resource === undefined) return { type: entry.type, percent };
-        return { type: entry.type, resource: asString(entry.resource, `${label}, "resource",`), percent };
+      case 'storage':
+      case 'cost': {
+        const resource =
+          entry.resource === undefined ? {} : { resource: asString(entry.resource, `${label}, "resource",`) };
+        return { type: entry.type, ...building, ...resource, percent: readPercent() };
       }
       case 'buildTime':
-        return { type: 'buildTime', percent };
+        return { type: 'buildTime', ...building, percent: readPercent() };
+      case 'maxWorkers':
+        return { type: 'maxWorkers', ...building, amount: asWholeNumber(entry.amount, `${label}, "amount",`, 1) };
       default:
-        throw new GameFileError(`${label}, "type", must be "production", "storage" or "buildTime"`);
+        throw new GameFileError(
+          `${label}, "type", must be "production", "storage", "cost", "buildTime" or "maxWorkers"`,
+        );
     }
   });
 }

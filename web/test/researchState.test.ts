@@ -24,7 +24,7 @@ const economy: CityEconomy = {
   workplaces: [],
   studyPlaces: [busy, idle],
   researched: ['tools'],
-  buildTimeFactor: 1,
+  buildingTypes: [],
   countedAt: 0,
   changesAt: undefined,
 };

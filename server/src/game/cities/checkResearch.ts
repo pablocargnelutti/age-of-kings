@@ -19,7 +19,17 @@ export function checkResearch(
     if (!has(buildingTypes, studiedAt)) {
       throw new GameFileError(`research.json: "studiedAt" of "${id}" has the unknown building "${studiedAt}"`);
     }
-    const improved = effects.flatMap((effect) => (effect.type === 'buildTime' ? [] : (effect.resource ?? [])));
+    for (const { type, building } of effects) {
+      if (building === undefined) continue;
+      const improved = buildingTypes.find((other) => other.id === building);
+      if (!improved) {
+        throw new GameFileError(`research.json: "effects" of "${id}" has the unknown building "${building}"`);
+      }
+      if (type === 'maxWorkers' && !improved.work) {
+        throw new GameFileError(`research.json: "maxWorkers" of "${id}" is for "${building}", where nobody works`);
+      }
+    }
+    const improved = effects.flatMap((effect) => ('resource' in effect ? (effect.resource ?? []) : []));
     const unknown = [...Object.keys(cost), ...improved].find((resource) => !has(resources, resource));
     if (unknown) {
       throw new GameFileError(`research.json: "${id}" has the resource "${unknown}", which is not in resources.json`);

@@ -11,7 +11,8 @@ import type { HudPopupProps } from './hudTypes.ts';
 
 /** The buildings that the player can build. Choosing one closes the popup and takes it to the map. */
 export function BuildingsPopup({ game, onClose }: HudPopupProps) {
-  const types = game.world.buildingTypes.filter(({ buildable }) => buildable);
+  // With the effects of the research of the player.
+  const types = (game.economy ?? game.world).buildingTypes.filter(({ buildable }) => buildable);
   const [pictures] = useState(() => getPictures(types, game.assets));
 
   const { economy } = game;
@@ -24,15 +25,16 @@ export function BuildingsPopup({ game, onClose }: HudPopupProps) {
       .filter((id) => economy !== undefined && !economy.researched.includes(id))
       .map((id) => nameOf(game.world.researchTypes, id));
 
-  const choose = (typeId: string) => {
+  const choose = (type: BuildingType) => {
     onClose();
-    game.startPlacing(typeId);
+    game.startPlacing(type);
   };
 
   return (
     <HudPopup title="Buildings" onClose={onClose}>
       <ul className="building-list">
-        {types.map(({ id, name, model, size, buildSeconds, cost, requires }) => {
+        {types.map((type) => {
+          const { id, name, model, size, buildSeconds, cost, requires } = type;
           const missing = findMissing(requires);
           return (
             <li key={id}>
@@ -43,14 +45,14 @@ export function BuildingsPopup({ game, onClose }: HudPopupProps) {
                   missing.length > 0 ||
                   Object.entries(cost).some(([resource, price]) => isMissing(resource, price))
                 }
-                onClick={() => choose(id)}
+                onClick={() => choose(type)}
               >
                 <img src={pictures.get(id)} alt="" />
                 <strong>{name}</strong>
                 <span>
                   {size.x} × {size.y} tiles
                 </span>
-                <span>{formatDuration(buildSeconds * (economy?.buildTimeFactor ?? 1))}</span>
+                <span>{formatDuration(buildSeconds)}</span>
                 {!pictures.has(id) && <span className="is-missing">There is no model “{model}”</span>}
                 {missing.length > 0 && <span className="is-missing">Needs {missing.join(', ')}</span>}
                 <span className="cost">

@@ -1,7 +1,7 @@
 import type { GameMap } from '../map/GameMap.ts';
-import { measureFactor } from '../research/effects.ts';
 import type { TimedEffect } from '../research/researchTypes.ts';
 import type { Amounts, BuildingType, Work } from './cityTypes.ts';
+import { improveBuilding } from './improveBuilding.ts';
 import type { Footprint } from './placement.ts';
 
 const MINUTE = 60_000;
@@ -37,8 +37,7 @@ export function findWorkerLimit(map: GameMap, { work, terrains }: BuildingType, 
 
 /** How much of a resource a city can keep at a moment. */
 export function measureCapacity(resource: string, buildings: StockBuilding[], effects: TimedEffect[], at: Date): number {
-  const total = finishedAt(buildings, at).reduce((sum, { type }) => sum + (type.storage[resource] ?? 0), 0);
-  return Math.round(total * measureFactor(effects, 'storage', at, resource));
+  return findWorking(buildings, effects, at).reduce((total, { type }) => total + (type.storage[resource] ?? 0), 0);
 }
 
 /** How much of a resource a city makes per minute at a moment, while there is room for it. */
@@ -48,11 +47,11 @@ export function measureCityProduction(
   effects: TimedEffect[],
   at: Date,
 ): number {
-  const total = finishedAt(buildings, at).reduce(
-    (sum, { type: { work }, workers }) => (work?.produces === resource ? sum + measureProduction(work, workers) : sum),
+  return findWorking(buildings, effects, at).reduce(
+    (total, { type: { work }, workers }) =>
+      work?.produces === resource ? total + measureProduction(work, workers) : total,
     0,
   );
-  return total * measureFactor(effects, 'production', at, resource);
 }
 
 /**
@@ -84,6 +83,9 @@ export function countStock(
   return counted;
 }
 
-function finishedAt(buildings: StockBuilding[], at: Date): StockBuilding[] {
-  return buildings.filter((building) => building.finishedAt <= at);
+/** The buildings that are finished at a moment, as good as they were then. */
+function findWorking(buildings: StockBuilding[], effects: TimedEffect[], at: Date): StockBuilding[] {
+  return buildings
+    .filter(({ finishedAt }) => finishedAt <= at)
+    .map((building) => ({ ...building, type: improveBuilding(building.type, effects, at) }));
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { build, type CitiesSummary, type CityProblem, getCityProblem } from '../api/cityApi.ts';
+import { build, type BuildingType, type CitiesSummary, type CityProblem, getCityProblem } from '../api/cityApi.ts';
 import type { MapOverview, MapSummary } from '../api/mapApi.ts';
 import type { Placement } from '../map/BuildingPlacer.ts';
 import type { MapAssets } from '../map/mapAssets.ts';
@@ -108,9 +108,9 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
     scene.current?.clearSelection();
   };
 
-  const startPlacing = (typeId: string) => {
+  const startPlacing = (type: BuildingType) => {
     setSelection(undefined);
-    scene.current?.startPlacing(typeId);
+    scene.current?.startPlacing(type);
   };
 
   const game: HudGame = { world, assets, economy, updateEconomy: update, startPlacing };
@@ -129,7 +129,7 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
         <BuildingPanel
           key={selection.building.building.id}
           {...selection.building}
-          buildingTypes={world.buildingTypes}
+          buildingTypes={(economy ?? world).buildingTypes}
           resources={world.resources}
           researchTypes={world.researchTypes}
           canDemolish={

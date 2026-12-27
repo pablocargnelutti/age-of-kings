@@ -146,7 +146,9 @@ Que se estudien en los edificios, que estén en un JSON aparte y que cada edific
 - **Una investigación guarda cuándo termina**, igual que una construcción. Hasta entonces ocupa a su gente y no da efectos.
 - **El cálculo de los recursos separa el tiempo de antes y de después de cada mejora**, también si el jugador no estaba.
 - **`checkResearch.ts` recorre el árbol al arrancar.** Si algo no se puede alcanzar nunca, el server no arranca y dice qué es.
-- **Un tipo de efecto nuevo sí necesita código:** se agrega en `researchTypes.ts` y en `researchFiles.ts`, y se aplica donde corresponda con `measureFactor`.
+- **`improveBuilding.ts` es el único lugar que aplica los efectos.** Recibe un tipo de edificio y devuelve el mismo con los valores mejorados en un momento dado. Quien necesite el costo, el tiempo, la producción, la capacidad o la gente de un edificio usa ese resultado, no el de las reglas.
+- **El web recibe los edificios ya mejorados**, en la economía del jugador. No calcula ningún efecto.
+- **Un tipo de efecto nuevo sí necesita código:** se agrega en `researchTypes.ts` y en `researchFiles.ts`, y se aplica en `improveBuilding.ts`.
 
 ### Los archivos de configuración
 

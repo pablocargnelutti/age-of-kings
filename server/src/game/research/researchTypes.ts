@@ -1,14 +1,21 @@
 /**
- * What a player gains with a research, as a change in percent: 20 is a fifth more, and -20 a fifth less.
- * Without `resource`, it is for all of them. Several effects of the same type add up: 20 and 20 are 40.
+ * What a player gains with a research. The ones of the same type add up: 20 % and 20 % are 40 %.
+ * `percent` is a change: 20 is a fifth more, and -20 a fifth less.
  */
 export type ResearchEffect =
-  /** What the buildings of a city make. */
-  | { type: 'production'; resource?: string; percent: number }
-  /** What a city can keep. */
-  | { type: 'storage'; resource?: string; percent: number }
+  | {
+      /** What a building makes, what the city can keep thanks to it, or what it costs to build. */
+      type: 'production' | 'storage' | 'cost';
+      /** Id of the only type of building that changes. Without it, all of them do. */
+      building?: string;
+      /** Id of the only resource that changes. Without it, all of them do. */
+      resource?: string;
+      percent: number;
+    }
   /** How long it takes to build. Only for what is started later. */
-  | { type: 'buildTime'; percent: number };
+  | { type: 'buildTime'; building?: string; percent: number }
+  /** How many more people can work in each building. */
+  | { type: 'maxWorkers'; building?: string; amount: number };
 
 /** Something to study, as `rules/research.json` describes it. The buildings say which research they need. */
 export interface ResearchType {

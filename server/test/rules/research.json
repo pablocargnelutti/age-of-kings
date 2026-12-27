@@ -16,6 +16,16 @@
     "researchSeconds": 60,
     "effects": [{ "type": "storage", "percent": 25 }]
   },
+  {
+    "id": "crews",
+    "name": "Crews",
+    "studiedAt": "farm",
+    "researchSeconds": 60,
+    "effects": [
+      { "type": "maxWorkers", "building": "farm", "amount": 2 },
+      { "type": "cost", "building": "house", "resource": "wood", "percent": -10 }
+    ]
+  },
   { "id": "census", "name": "Census", "studiedAt": "townCenter", "researchSeconds": 60, "researchers": 11 },
   { "id": "treasure", "name": "Treasure", "studiedAt": "townCenter", "cost": { "wood": 101 }, "researchSeconds": 60 }
 ]
