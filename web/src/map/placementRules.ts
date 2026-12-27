@@ -23,14 +23,23 @@ export function spotAround(type: BuildingType, x: number, y: number, turn: numbe
   return { x: Math.round(x - width / 2), y: Math.round(y - height / 2), turn };
 }
 
+/** What stands around a new building of a city. */
+export interface Surroundings {
+  /** The tile of the center of the city. */
+  cityCenter: { x: number; y: number };
+  /** The buildings that the city grows from. */
+  nearby: Footprint[];
+  /** All the rest of the map. */
+  others: Footprint[];
+}
+
 /** Tiles that are not loaded yet count as outside the map. */
 export function findSpotProblem(
   store: TileStore,
   rules: GapRules,
   type: BuildingType,
   spot: BuildingSpot,
-  ownBuildings: Footprint[],
-  otherBuildings: Footprint[],
+  { cityCenter, nearby, others }: Surroundings,
 ): SpotProblem | undefined {
   const building = getFootprint(type, spot);
   const { terrains, resources } = store.map;
@@ -41,10 +50,33 @@ export function findSpotProblem(
       if (resources[store.resourceAt(x, y)]!.id !== 'none') return 'resourceInTheWay';
     }
   }
+  if (type.work && findWorkerLimit(store, type, building) === 0) return 'nothingToGather';
   const isTooClose = (other: Footprint) => measureGap(building, other) < rules.minGapBetweenBuildings;
-  if (ownBuildings.some(isTooClose) || otherBuildings.some(isTooClose)) return 'tooClose';
-  const isNear = ownBuildings.some((own) => measureGap(building, own) <= rules.maxGapBetweenBuildings);
+  if (nearby.some(isTooClose) || others.some(isTooClose)) return 'tooClose';
+  if (type.maxDistanceFromCenter !== undefined) {
+    const x = building.x + building.width / 2;
+    const y = building.y + building.height / 2;
+    const distance = Math.hypot(x - cityCenter.x, y - cityCenter.y);
+    return distance > type.maxDistanceFromCenter ? 'tooFarFromCenter' : undefined;
+  }
+  const isNear = nearby.some((other) => measureGap(building, other) <= rules.maxGapBetweenBuildings);
   return isNear ? undefined : 'tooFar';
+}
+
+/** How many people could work in a building. The rule of the server is in `game/cities/production.ts`. */
+export function findWorkerLimit(store: TileStore, { work, terrains }: BuildingType, building: Footprint): number {
+  if (!work) return 0;
+  if (!work.gathers) return work.maxWorkers;
+  const { mapResource, reach } = work.gathers;
+  let found = 0;
+  for (let y = building.y - reach; y < building.y + building.height + reach; y++) {
+    for (let x = building.x - reach; x < building.x + building.width + reach; x++) {
+      if (!store.isInside(x, y) || !store.isLoaded(x, y)) continue;
+      const isReachable = terrains.includes(store.map.terrains[store.terrainAt(x, y)]!.id);
+      if (isReachable && store.map.resources[store.resourceAt(x, y)]!.id === mapResource) found++;
+    }
+  }
+  return Math.min(work.maxWorkers, found);
 }
 
 /** Free tiles between the edges of two buildings, also diagonally. It is negative if they overlap. */

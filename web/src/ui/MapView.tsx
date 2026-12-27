@@ -7,7 +7,9 @@ import { MapScene, type Selection } from '../map/MapScene.ts';
 import { BuildingPanel } from './BuildingPanel.tsx';
 import { Hud } from './hud/Hud.tsx';
 import { PlacementBar } from './PlacementBar.tsx';
+import { ResourceBar } from './ResourceBar.tsx';
 import { TilePanel } from './TilePanel.tsx';
+import { useEconomy } from './useEconomy.ts';
 
 export interface MapViewProps {
   map: MapSummary;
@@ -30,6 +32,7 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
   /** While the server answers, another click does not build again. */
   const isBuilding = useRef(false);
   const hasCity = world.cities.some((city) => city.playerId === playerId);
+  const { economy, update, refresh } = useEconomy(hasCity);
 
   const confirmPlacement = async (confirmed: Placement) => {
     if (isBuilding.current) return;
@@ -39,6 +42,7 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
       const placed = scene.current?.addBuilding(building);
       scene.current?.stopPlacing();
       setSelection(placed && { building: placed });
+      refresh();
     } catch (error) {
       console.error(error);
       setBuildProblem(getCityProblem(error) ?? 'noAnswer');
@@ -109,6 +113,7 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
     <main>
       <div ref={container} className="map" />
       <h1 className="map-name">{map.name}</h1>
+      {economy && <ResourceBar economy={economy} resources={world.resources} />}
       <div className="notices" role="status">
         {!connected && <p>Connection lost. Trying again…</p>}
         {!hasCity && <p>This world is full, so you have no city yet. You can look around.</p>}
@@ -119,10 +124,14 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
           key={selection.building.building.id}
           {...selection.building}
           buildingTypes={world.buildingTypes}
+          resources={world.resources}
           canDemolish={
             selection.building.city.playerId === playerId && selection.building.building.type !== world.firstBuilding
           }
+          economy={economy}
+          onEconomyChange={update}
           onDemolished={() => {
+            refresh();
             scene.current?.removeBuilding(selection.building.building.id);
             closeSelection();
           }}
@@ -132,13 +141,14 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
       {placement && (
         <PlacementBar
           placement={placement}
+          buildingTypes={world.buildingTypes}
           problem={buildProblem ?? placement.problem}
           onTurn={() => scene.current?.turnPlacement()}
           onConfirm={() => void confirmPlacement(placement)}
           onCancel={() => scene.current?.stopPlacing()}
         />
       )}
-      {hasCity && !placement && <Hud game={{ world, assets, startPlacing }} />}
+      {hasCity && !placement && <Hud game={{ world, assets, economy, startPlacing }} />}
       <div className="navigation">
         <button type="button" title="Turn (Q)" aria-label="Turn clockwise" onClick={() => scene.current?.turn(1)}>
           ↻

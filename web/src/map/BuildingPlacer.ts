@@ -5,7 +5,7 @@ import type { HeightAt } from './groundPicker.ts';
 import { SEA_LEVEL } from './GroundShape.ts';
 import type { MapAssets } from './mapAssets.ts';
 import { createPaintedMaterial } from './paintedMaterial.ts';
-import { findSpotProblem, type Footprint, getFootprint, spotAround } from './placementRules.ts';
+import { findSpotProblem, findWorkerLimit, type Footprint, getFootprint, spotAround, type Surroundings } from './placementRules.ts';
 import type { TileStore } from './TileStore.ts';
 
 const GOOD = new THREE.Color('#7dff6a');
@@ -18,6 +18,8 @@ const SEARCH_REACH = 14;
 /** A building that the player is about to build, and why it cannot be there, if so. */
 export interface Placement extends BuildingRequest {
   problem: SpotProblem | undefined;
+  /** How many people could work there, or `undefined` if it is not a place to work. */
+  workerLimit: number | undefined;
 }
 
 /** The building that the player moves over the map before building it: green where it can stand, and red elsewhere. */
@@ -55,6 +57,11 @@ export class BuildingPlacer {
 
   get placement(): Placement | undefined {
     return this.current;
+  }
+
+  /** Where the building is drawn in the scene. */
+  get position(): THREE.Vector3 {
+    return this.model.position;
   }
 
   /** Shows a building in the closest good place to a point, or right there if there is none. */
@@ -104,11 +111,11 @@ export class BuildingPlacer {
   private place(x: number, y: number, turn: number, heightAt: HeightAt): void {
     if (!this.type) return;
     const spot = spotAround(this.type, x, y, turn);
-    const { own, others } = this.findFootprints();
-    const problem = findSpotProblem(this.store, this.world.gapRules, this.type, spot, own, others);
-    this.current = { type: this.type.id, ...spot, problem };
-
+    const problem = findSpotProblem(this.store, this.world.gapRules, this.type, spot, this.findSurroundings());
     const footprint = getFootprint(this.type, spot);
+    const workerLimit = this.type.work && findWorkerLimit(this.store, this.type, footprint);
+    this.current = { type: this.type.id, ...spot, problem, workerLimit };
+
     const floor = this.drawPatch(footprint, heightAt);
     this.model.position.set(footprint.x + footprint.width / 2, floor, footprint.y + footprint.height / 2);
     this.model.rotation.y = modelRotation(turn);
@@ -146,29 +153,36 @@ export class BuildingPlacer {
   }
 
   private findGoodPlace(type: BuildingType, x: number, y: number): { x: number; y: number } | undefined {
-    const { own, others } = this.findFootprints();
+    const surroundings = this.findSurroundings();
     let best: { x: number; y: number } | undefined;
     let bestDistance = Infinity;
+    let mostWorkers = 0;
     for (let down = -SEARCH_REACH; down <= SEARCH_REACH; down++) {
       for (let right = -SEARCH_REACH; right <= SEARCH_REACH; right++) {
         const distance = Math.hypot(right, down);
-        if (distance >= bestDistance) continue;
         const spot = spotAround(type, x + right, y + down, 0);
-        if (findSpotProblem(this.store, this.world.gapRules, type, spot, own, others)) continue;
+        // A place with room for more workers is better than a closer one.
+        const workers = findWorkerLimit(this.store, type, getFootprint(type, spot));
+        if (workers < mostWorkers || (workers === mostWorkers && distance >= bestDistance)) continue;
+        if (findSpotProblem(this.store, this.world.gapRules, type, spot, surroundings)) continue;
         best = { x: x + right, y: y + down };
         bestDistance = distance;
+        mostWorkers = workers;
       }
     }
     return best;
   }
 
-  private findFootprints(): { own: Footprint[]; others: Footprint[] } {
-    const own: Footprint[] = [];
+  private findSurroundings(): Surroundings {
+    const { x, y } = this.world.cities.find((city) => city.playerId === this.playerId)!;
+    const nearby: Footprint[] = [];
     const others: Footprint[] = [];
     for (const { building, city } of this.models.placedBuildings) {
       const type = this.world.buildingTypes.find(({ id }) => id === building.type);
-      if (type) (city.playerId === this.playerId ? own : others).push(getFootprint(type, building));
+      if (!type) continue;
+      const isNearby = city.playerId === this.playerId && type.maxDistanceFromCenter === undefined;
+      (isNearby ? nearby : others).push(getFootprint(type, building));
     }
-    return { own, others };
+    return { cityCenter: { x, y }, nearby, others };
   }
 }

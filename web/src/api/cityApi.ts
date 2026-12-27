@@ -3,18 +3,22 @@ import type {
   BuildingRequest,
   CitiesSummary as CitiesAnswer,
   City as CityAnswer,
+  CityEconomy as EconomyAnswer,
   CityProblem,
   Building as BuildingAnswer,
 } from '../../../server/src/game/cities/cityTypes.ts';
 import { HttpError, requestAsPlayer } from './http.ts';
 
 export type {
+  Amounts,
   BuildingRequest,
   BuildingSpot,
   BuildingType,
   CityProblem,
   GapRules,
+  ResourceType,
   SpotProblem,
+  Workplace,
 } from '../../../server/src/game/cities/cityTypes.ts';
 
 export interface Building extends BuildingRequest {
@@ -29,6 +33,13 @@ export interface City extends Omit<CityAnswer, 'buildings'> {
 
 export interface CitiesSummary extends Omit<CitiesAnswer, 'cities'> {
   cities: City[];
+}
+
+export interface CityEconomy extends Omit<EconomyAnswer, 'secondsToNextChange'> {
+  /** When its amounts were counted, in milliseconds of `Date.now()` in this browser. */
+  countedAt: number;
+  /** When a building is finished and the rest is no longer true. `undefined` if none is under construction. */
+  changesAt: number | undefined;
 }
 
 /** All the cities of the world. If it is the first visit of the player, it also gives them theirs. */
@@ -58,6 +69,31 @@ export async function demolish(buildingId: string): Promise<void> {
   await requestAsPlayer(`/api/cities/mine/buildings/${buildingId}`, { method: 'DELETE' });
 }
 
+/** The people and resources of the player. */
+export async function fetchEconomy(signal: AbortSignal): Promise<CityEconomy> {
+  return readEconomy(await requestAsPlayer<EconomyAnswer>('/api/cities/mine/economy', { signal }));
+}
+
+/** Changes how many people work in a building of the player. */
+export async function assignWorkers(buildingId: string, workers: number): Promise<CityEconomy> {
+  const answer = await requestAsPlayer<EconomyAnswer>(`/api/cities/mine/buildings/${buildingId}/workers`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ workers }),
+  });
+  return readEconomy(answer);
+}
+
+/** How much of a resource there is at a moment, in milliseconds of `Date.now()`. */
+export function stockAt({ stock, countedAt }: CityEconomy, resource: string, now: number): number {
+  const item = stock.find((other) => other.resource === resource);
+  if (!item) return 0;
+  const { amount, capacity, perMinute } = item;
+  const made = amount + (perMinute * Math.max(0, now - countedAt)) / 60_000;
+  // After demolishing a building there can be more than what fits.
+  return Math.max(amount, Math.min(made, capacity));
+}
+
 /** Why the server rejected something about a city, or `undefined` if it did not say. */
 export function getCityProblem(error: unknown): CityProblem | undefined {
   if (!(error instanceof HttpError)) return undefined;
@@ -66,4 +102,10 @@ export function getCityProblem(error: unknown): CityProblem | undefined {
 
 function readBuilding({ secondsLeft, ...building }: BuildingAnswer): Building {
   return { ...building, finishesAt: Date.now() + secondsLeft * 1000 };
+}
+
+function readEconomy({ secondsToNextChange, ...economy }: EconomyAnswer): CityEconomy {
+  const countedAt = Date.now();
+  const changesAt = secondsToNextChange === null ? undefined : countedAt + secondsToNextChange * 1000;
+  return { ...economy, countedAt, changesAt };
 }

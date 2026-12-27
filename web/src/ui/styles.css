@@ -151,6 +151,84 @@ body {
   accent-color: #f2c14e;
 }
 
+.selection-panel .workers {
+  margin: 8px 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 8%);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stepper button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #1d2a36;
+  background: #f2c14e;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.stepper button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.resource-bar {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  display: flex;
+  gap: 16px;
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px);
+  padding: 4px 14px;
+  /* With many resources, it slides on a phone. */
+  overflow-x: auto;
+  border-radius: 6px;
+  background: rgb(20 30 40 / 75%);
+  translate: -50%;
+}
+
+.resource-bar p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.resource-bar svg {
+  width: 26px;
+  height: 26px;
+}
+
+.resource-bar small {
+  display: block;
+  color: #c9d6e2;
+}
+
+.resource-bar .is-full small {
+  color: #ffab9f;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .hud-bar,
 .placement-bar {
   position: fixed;
@@ -324,9 +402,32 @@ body {
   background: rgb(255 255 255 / 8%);
 }
 
-.building-list button:hover {
+.building-list button:enabled:hover {
   border-color: #f2c14e;
   background: rgb(255 255 255 / 14%);
+}
+
+.building-list button:disabled {
+  cursor: not-allowed;
+}
+
+.building-list button:disabled img {
+  opacity: 0.45;
+}
+
+.building-list .cost span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.building-list .cost svg {
+  width: 18px;
+  height: 18px;
+}
+
+.building-list .is-missing {
+  color: #ffab9f;
 }
 
 .building-list img {
@@ -341,6 +442,15 @@ body {
 
 /* The bar at the bottom can be as wide as the screen, so everything else goes above it. */
 @media (width < 960px) {
+  /* At the top there is only room for the name of the map and the player. */
+  .resource-bar {
+    top: 68px;
+  }
+
+  .notices {
+    top: 124px;
+  }
+
   .selection-panel,
   .navigation {
     bottom: 100px;
@@ -350,7 +460,7 @@ body {
 /* On a phone there is no room for both side by side. */
 @media (width < 520px) {
   .selection-panel {
-    top: 112px;
+    top: 124px;
     bottom: auto;
   }
 }

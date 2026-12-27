@@ -45,13 +45,14 @@ export class CityModels {
     this.assets = assets;
     this.material = createPaintedMaterial(assets.wallBrushes);
     this.placedBuildings = cities.flatMap((city) => city.buildings.map((building) => ({ building, city })));
-    for (const { id } of buildingTypes) {
-      const geometry = createBuildingModel(id);
+    for (const { id, model } of buildingTypes) {
+      const geometry = createBuildingModel(model);
       if (geometry) this.geometries.set(id, geometry);
+      else console.error(`The model "${model}" of the building "${id}" does not exist`);
     }
   }
 
-  /** The model of a type of building, or `undefined` if it has none and is not drawn. */
+  /** The model of a type of building, or `undefined` if it does not exist and nothing is drawn. */
   getGeometry(typeId: string): THREE.BufferGeometry | undefined {
     return this.geometries.get(typeId);
   }

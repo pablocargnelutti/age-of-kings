@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { BuildingType } from '../api/cityApi.ts';
 import { createBuildingModel } from './buildingModels.ts';
 import type { MapAssets } from './mapAssets.ts';
 import { createPaintedMaterial } from './paintedMaterial.ts';
@@ -6,8 +7,8 @@ import { createPaintedMaterial } from './paintedMaterial.ts';
 /** Pixels per side. */
 const SIZE = 224;
 
-/** A picture of each building for the menus, as the address of an image. The types without a model are left out. */
-export function drawBuildingPictures(typeIds: string[], assets: MapAssets): Map<string, string> {
+/** A picture of each building for the menus, as the address of an image. A type is left out if its model does not exist. */
+export function drawBuildingPictures(types: BuildingType[], assets: MapAssets): Map<string, string> {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setSize(SIZE, SIZE);
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -20,8 +21,8 @@ export function drawBuildingPictures(typeIds: string[], assets: MapAssets): Map<
 
   const material = createPaintedMaterial(assets.wallBrushes);
   const pictures = new Map<string, string>();
-  for (const id of typeIds) {
-    const geometry = createBuildingModel(id);
+  for (const { id, model } of types) {
+    const geometry = createBuildingModel(model);
     if (!geometry) continue;
     const mesh = new THREE.Mesh(geometry, material);
     scene.add(mesh);

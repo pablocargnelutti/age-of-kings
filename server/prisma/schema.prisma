@@ -59,20 +59,36 @@ model Player {
 
 /// A city of a player. It has a center and no fixed shape: it is as big as its buildings.
 model City {
-  id        String     @id @default(uuid(7)) @db.Uuid
-  playerId  String     @map("player_id") @db.Uuid
+  id             String       @id @default(uuid(7)) @db.Uuid
+  playerId       String       @map("player_id") @db.Uuid
   /// Folder of the map where it is, because the server can change to another map.
-  mapId     String     @map("map_id")
+  mapId          String       @map("map_id")
   /// The tile of its center.
-  x         Int
-  y         Int
-  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  player    Player     @relation(fields: [playerId], references: [id])
-  buildings Building[]
+  x              Int
+  y              Int
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// When its stock was saved. What it has now is calculated from then.
+  stockCountedAt DateTime     @default(now()) @map("stock_counted_at") @db.Timestamptz(3)
+  player         Player       @relation(fields: [playerId], references: [id])
+  buildings      Building[]
+  stock          StockEntry[]
 
   /// For now, each player has one city.
   @@unique([playerId, mapId])
   @@map("cities")
+}
+
+/// How much of a resource a city had at its `stockCountedAt`. Without an entry, it had what a new city has.
+model StockEntry {
+  cityId   String @map("city_id") @db.Uuid
+  /// A resource of `startingStock`, in `rules/cities.json`.
+  resource String
+  /// With decimals, because little by little it adds up.
+  amount   Float
+  city     City   @relation(fields: [cityId], references: [id], onDelete: Cascade)
+
+  @@id([cityId, resource])
+  @@map("city_stock")
 }
 
 model Building {
@@ -88,6 +104,8 @@ model Building {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   /// When it stops being under construction. By default it is born finished, like the center of a city.
   finishedAt DateTime @default(now()) @map("finished_at") @db.Timestamptz(3)
+  /// People of the city who work in it.
+  workers    Int      @default(0)
   city       City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
 
   @@index([cityId])
