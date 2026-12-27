@@ -8,7 +8,7 @@ const OUTLINE_LIGHT = /* glsl */ `
 `;
 
 /** Brush strokes over the colors of the model. */
-export function createPaintedMaterial(brushes: THREE.Texture, tint = new THREE.Color('white')): THREE.Material {
+export function createPaintedMaterial(brushes: THREE.Texture, tint = new THREE.Color('white')): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ map: brushes, vertexColors: true, color: tint });
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', OUTLINE_LIGHT);

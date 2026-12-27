@@ -1,4 +1,6 @@
 {
   "firstBuilding": "townCenter",
-  "minDistanceBetweenCities": 60
+  "minDistanceBetweenCities": 60,
+  "minGapBetweenBuildings": 1,
+  "maxGapBetweenBuildings": 3
 }

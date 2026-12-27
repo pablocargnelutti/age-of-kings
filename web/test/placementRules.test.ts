@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { BuildingType } from '../src/api/cityApi.ts';
+import { findSpotProblem, getFootprint, spotAround } from '../src/map/placementRules.ts';
+import { TileStore } from '../src/map/TileStore.ts';
+
+const SIZE = 20;
+const house: BuildingType = { id: 'house', buildable: true, size: { x: 2, y: 2 }, terrains: ['valley'], buildSeconds: 60 };
+const rules = { minGapBetweenBuildings: 1, maxGapBetweenBuildings: 3 };
+/** Covers from 8 to 11. */
+const center = { x: 8, y: 8, width: 4, height: 4 };
+
+/** All valley, with water at x = 15 and a tree at (9, 14). Only the first of its two chunks is loaded. */
+function createStore() {
+  const store = new TileStore({
+    id: 'field',
+    name: 'Field',
+    width: SIZE * 2,
+    height: SIZE,
+    chunkSize: SIZE,
+    maxElevation: 0,
+    terrains: ['valley', 'water'].map((id) => ({ id, color: '', elevation: 0, passability: [] })),
+    passabilities: [],
+    resources: ['none', 'wood'].map((id) => ({ id, color: '' })),
+  });
+  const tiles = Array.from({ length: SIZE * SIZE }, (_, index) => ({ x: index % SIZE, y: Math.floor(index / SIZE) }));
+  store.add({
+    chunkX: 0,
+    chunkY: 0,
+    width: SIZE,
+    height: SIZE,
+    terrain: tiles.map(({ x }) => (x === 15 ? 1 : 0)),
+    passability: tiles.map(() => 0),
+    resources: tiles.map(({ x, y }) => (x === 9 && y === 14 ? 1 : 0)),
+    elevation: tiles.map(() => 0),
+  });
+  return store;
+}
+
+test('says the same as the server about each place', () => {
+  const store = createStore();
+  const problemAt = (x: number, y: number) => findSpotProblem(store, rules, house, { x, y, turn: 0 }, [center], []);
+  assert.equal(problemAt(5, 8), undefined);
+  assert.equal(problemAt(3, 3), undefined);
+  assert.equal(problemAt(6, 8), 'tooClose');
+  assert.equal(problemAt(2, 8), 'tooFar');
+  assert.equal(problemAt(14, 8), 'wrongTerrain');
+  assert.equal(problemAt(8, 13), 'resourceInTheWay');
+  assert.equal(problemAt(-1, 8), 'outsideMap');
+  assert.equal(problemAt(19, 8), 'outsideMap');
+});
+
+test('the buildings of others are in the way, but do not make a place close', () => {
+  const store = createStore();
+  const find = (x: number) =>
+    findSpotProblem(store, rules, house, { x, y: 8, turn: 0 }, [center], [{ x: 0, y: 8, width: 2, height: 2 }]);
+  assert.equal(find(3), undefined);
+  assert.equal(find(2), 'tooClose');
+  assert.equal(findSpotProblem(store, rules, house, { x: 5, y: 8, turn: 0 }, [], [center]), 'tooFar');
+});
+
+test('puts the middle of a building on a point, also turned', () => {
+  const long = { ...house, size: { x: 4, y: 2 } };
+  assert.deepEqual(spotAround(long, 10, 10, 0), { x: 8, y: 9, turn: 0 });
+  assert.deepEqual(spotAround(long, 10, 10, 1), { x: 9, y: 8, turn: 1 });
+  assert.deepEqual(getFootprint(long, { x: 9, y: 8, turn: 1 }), { x: 9, y: 8, width: 2, height: 4 });
+});
