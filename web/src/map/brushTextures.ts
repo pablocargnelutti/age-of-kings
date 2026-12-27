@@ -17,10 +17,10 @@ function createRandom(): () => number {
 }
 
 /** A gray square of paint that repeats without seams. Returns one value per pixel. */
-function paintSquare(random: () => number, addStrokes: (dab: Dab) => void): Uint8Array {
+function paintSquare(random: () => number, addStrokes: (dab: Dab) => void, background = 128): Uint8Array {
   const canvas = new OffscreenCanvas(SIZE, SIZE);
   const context = canvas.getContext('2d', { willReadFrequently: true })!;
-  context.fillStyle = gray(128, 1);
+  context.fillStyle = gray(background, 1);
   context.fillRect(0, 0, SIZE, SIZE);
 
   addStrokes((reach, paint) => {
@@ -150,8 +150,27 @@ export function createLeafBrushes(): THREE.DataTexture {
       });
     }
   });
+  return createGrayTexture(leaves);
+}
+
+/** Wide, soft strokes that multiply the color of the buildings. */
+export function createWallBrushes(): THREE.DataTexture {
+  const random = createRandom();
+  const addStrokes = (dab: Dab) => {
+    for (let i = 0; i < 420; i++) {
+      dab(80, (context) => {
+        context.rotate((random() - 0.5) * 0.7);
+        context.fillStyle = gray(random() > 0.5 ? 255 : 178, 0.3);
+        paintLeaf(context, 60 + random() * 90, 10 + random() * 22);
+      });
+    }
+  };
+  return createGrayTexture(paintSquare(random, addStrokes, 226));
+}
+
+function createGrayTexture(values: Uint8Array): THREE.DataTexture {
   const texels = new Uint8Array(SIZE * SIZE * 4);
-  leaves.forEach((value, pixel) => texels.set([value, value, value, 255], pixel * 4));
+  values.forEach((value, pixel) => texels.set([value, value, value, 255], pixel * 4));
   const texture = createTexture(texels);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;

@@ -46,7 +46,8 @@ Then open http://localhost:5173 and create an account. Controls of the map:
 
 - Drag to move it, and use the wheel or two fingers to zoom.
 - Turn it a quarter with the two round arrows, or with the keys Q and E.
-- Tap a tile to see what it is. Tiles that nobody can cross do not answer.
+- Tap a tile or a building to see what it is. Tiles that nobody can cross do not answer.
+- Go back to your city with the house, or with the key H.
 - Tap the minimap to go to that place. Its white frame is what the screen shows.
 
 The server listens on http://127.0.0.1:3000 and plays `map1`. Set `MAP_ID`, `HOST` or `PORT` to change that,
@@ -58,14 +59,16 @@ for example `MAP_ID=map2 npm run dev`. Settings can also be written in `server/.
 | `POST /api/session` | Signs in |
 | `GET /api/session` | The player who is signed in, or `null` |
 | `DELETE /api/session` | Signs out |
+| `PUT /api/cities/mine` | Gives the player their city the first time. After that, it changes nothing |
+| `GET /api/cities` | The types of buildings, and every city with its owner and its buildings |
 | `GET /api/map` | Name, size, terrains, passabilities and resources of the map |
 | `GET /api/map/overview` | Terrain and passability of the whole map, reduced to 256 tiles per side at most |
 | `GET /api/map/chunks/:chunkX/:chunkY` | Terrain, passability, resources and elevation of 50 x 50 tiles |
 
-The requests about the map answer 401 to whoever is not signed in.
+The requests about the map and the cities answer 401 to whoever is not signed in.
 
 In both folders, `npm test` runs the tests and `npm run typecheck` checks the types. The tests of the server need
-PostgreSQL running, and use their own database, `age_of_kings_test`.
+PostgreSQL running, and use their own databases, whose names start with `age_of_kings_test_`.
 
 ## Accounts and database
 
@@ -90,11 +93,14 @@ server/
     game/          Rules and state of the game. Knows nothing about connections
       map/
       players/     Who each person is inside the world
+      cities/      Where cities appear, and their buildings
+      files/       Reads the JSON files that prepare the game
     users/         Accounts, passwords and sessions
     database/      Opens the database
     commands/      Tasks for whoever runs the server
   prisma/          Tables of the database and their changes
   maps/            One folder per map
+  rules/           Numbers of the game, in JSON
   test/
 ```
 
@@ -129,6 +135,8 @@ Files that decide how the map looks, in `web/src/map/`:
 | `Sun.ts` | Sunlight and shadows |
 | `resourceMeshes.ts` | Where trees and rocks go, and their material |
 | `natureModels.ts` | Shape and colors of trees and rocks |
+| `buildingModels.ts` | Shape and colors of the buildings |
+| `CityModels.ts` | Where buildings go, and which model each type has |
 
 The ground follows `passability.png`, so what players see is what they can cross. At the center of each tile:
 
@@ -149,6 +157,7 @@ Each folder in `server/maps/` is a complete map. One pixel is one tile, and ever
 | `terrain.png` | Kind of ground, with the colors of `maps/terrains.json` |
 | `passability.png` | Who can cross each tile, with the colors of `maps/passability.json` |
 | `resources.png` | What can be gathered, with the colors of `maps/resources.json` |
+| `starts.json` | Tiles where the city of a new player can appear |
 | `elevation.png` | Optional. Grayscale: black is the lowest point and white the highest |
 
 Colors of `passability.png`:
@@ -167,3 +176,21 @@ does not match, and says which one.
 Without `elevation.png`, each tile uses the elevation of its terrain. Colors are shared by all maps, so a color
 always means the same thing. Save images as PNG and paint without soft edges: the server refuses to start
 if a color is not on the list, and says which pixel has it.
+
+`starts.json` is a list like `[{ "x": 137, "y": 88 }]`. Each entry is the tile of the center of a city, counted from the
+top left corner of the image. The first building has to fit around it: the server refuses to start if it does not,
+and says which tile is wrong. A map holds as many players as starts it has, as long as they are far enough from each other.
+
+## Rules
+
+The numbers of the game are in `server/rules/`. Change them and restart the server.
+
+| File | Contents |
+|---|---|
+| `buildings.json` | Types of buildings: size in tiles, and terrains where they can stand |
+| `cities.json` | `firstBuilding`, which every city has from the beginning, and `minDistanceBetweenCities`, in tiles between centers |
+
+- A player gets their city the first time they enter the game, in one of the free starts, by chance. A start is
+  free if every city is at least `minDistanceBetweenCities` away. If none is free, the player can only look around.
+- Changes do not move the cities that already exist.
+- A new type of building also needs a model, in `web/src/map/CityModels.ts`. Without it, it is not drawn.

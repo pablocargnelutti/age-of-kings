@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { after, before, beforeEach, test } from 'node:test';
+import { createHttpServer } from '../src/connections/http/httpServer.ts';
+import type { PrismaClient } from '../src/database/database.ts';
+import { Cities } from '../src/game/cities/Cities.ts';
+import type { CitiesSummary } from '../src/game/cities/cityTypes.ts';
+import type { GameMap } from '../src/game/map/GameMap.ts';
+import { loadMap } from '../src/game/map/mapLoader.ts';
+import { createPlayer } from '../src/game/players/players.ts';
+import type { Player } from '../src/game/players/playerTypes.ts';
+import { loadCities } from './loadCities.ts';
+import { clearDatabase, openTestDatabase } from './testDatabase.ts';
+
+const mapsDirectory = path.join(import.meta.dirname, '../maps');
+const isFull = { name: 'CityError', problem: 'worldFull' };
+
+let database: PrismaClient;
+/** The small one, with fewer places to start. */
+let map: GameMap;
+let cities: Cities;
+
+before(async () => {
+  database = await openTestDatabase('cities');
+  map = await loadMap(mapsDirectory, 'map2');
+  cities = await loadCities(map);
+});
+
+beforeEach(() => clearDatabase(database));
+after(() => database?.$disconnect());
+
+async function createPlayers(count: number): Promise<Player[]> {
+  const players: Player[] = [];
+  for (let i = 0; i < count; i++) {
+    const account = await database.account.create({ data: { email: `${i}@example.com`, passwordHash: '' } });
+    players.push(await createPlayer(database, account.id, `Player ${i}`));
+  }
+  return players;
+}
+
+test('a new player gets a city with its center on a start of the map', async () => {
+  const [ana] = await createPlayers(1);
+  await cities.settle(database, ana!, () => 0);
+
+  const [city, ...others] = (await cities.getSummary(database)).cities;
+  assert.deepEqual(others, []);
+  assert.equal(city!.playerId, ana!.id);
+  assert.equal(city!.playerName, 'Player 0');
+  const { x, y } = map.starts[0]!;
+  assert.deepEqual([city!.x, city!.y], [x, y]);
+  // It takes up 4 x 4 tiles around the center.
+  assert.deepEqual(city!.buildings.map(({ type, x, y }) => ({ type, x, y })), [
+    { type: 'townCenter', x: x - 2, y: y - 2 },
+  ]);
+});
+
+test('chance chooses among the free starts', async () => {
+  const [ana] = await createPlayers(1);
+  await cities.settle(database, ana!, () => 0.999);
+  const [city] = (await cities.getSummary(database)).cities;
+  assert.deepEqual([city!.x, city!.y], [map.starts.at(-1)!.x, map.starts.at(-1)!.y]);
+});
+
+test('entering again does not create another city, not even twice at once', async () => {
+  const [ana] = await createPlayers(1);
+  await Promise.all([1, 2, 3].map(() => cities.settle(database, ana!)));
+  await cities.settle(database, ana!);
+  assert.equal((await cities.getSummary(database)).cities.length, 1);
+});
+
+test('players who arrive at once get different places, until the world is full', async () => {
+  const players = await createPlayers(map.starts.length + 1);
+  const results = await Promise.allSettled(players.map((player) => cities.settle(database, player)));
+  const failed = results.filter((result) => result.status === 'rejected');
+  assert.equal(failed.length, 1);
+  assert.equal(failed[0]!.reason.problem, isFull.problem);
+
+  const places = (await cities.getSummary(database)).cities.map(({ x, y }) => `${x},${y}`);
+  assert.equal(new Set(places).size, map.starts.length);
+});
+
+test('a start too close to a city is not used', async () => {
+  const [ana, ben] = await createPlayers(2);
+  const farApart = await loadCities(map, { minDistanceBetweenCities: 1000 });
+  await farApart.settle(database, ana!);
+  await assert.rejects(farApart.settle(database, ben!), isFull);
+  await cities.settle(database, ben!);
+});
+
+test('each map has its own cities', async () => {
+  const [ana] = await createPlayers(1);
+  await cities.settle(database, ana!);
+  const otherCities = await loadCities(await loadMap(mapsDirectory, 'map1'));
+  assert.deepEqual((await otherCities.getSummary(database)).cities, []);
+  await otherCities.settle(database, ana!);
+  assert.equal((await otherCities.getSummary(database)).cities.length, 1);
+});
+
+for (const mapId of ['map1', 'map2']) {
+  test(`every start of ${mapId} can be used at the same time`, async () => {
+    const { starts } = await loadMap(mapsDirectory, mapId);
+    for (const start of starts) {
+      for (const other of starts) {
+        if (other === start) continue;
+        assert.ok(Math.hypot(start.x - other.x, start.y - other.y) >= 60);
+      }
+    }
+  });
+}
+
+test('rejects starts where the first building does not fit', async () => {
+  const [type] = (await cities.getSummary(database)).buildingTypes;
+  const rules = { firstBuilding: { ...type!, terrains: ['snow'] }, minDistanceBetweenCities: 60 };
+  assert.throws(() => new Cities(map, [type!], rules), /map2\/starts\.json: "townCenter" does not fit at .* is "valley"/);
+  assert.throws(() => new Cities(map, [{ ...type!, terrains: ['valey'] }], rules), /unknown terrain "valey"/);
+});
+
+test('the first visit of a player creates their city', async () => {
+  const server = createHttpServer({ map, cities, database, secureCookies: false });
+  const signUp = await server.inject({
+    method: 'POST',
+    url: '/api/accounts',
+    payload: { email: 'ana@example.com', password: 'a long password', playerName: 'Ana' },
+  });
+  const cookies = { session: signUp.cookies[0]!.value };
+
+  assert.equal((await server.inject({ method: 'PUT', url: '/api/cities/mine' })).statusCode, 401);
+  assert.equal((await server.inject({ method: 'PUT', url: '/api/cities/mine', cookies })).statusCode, 204);
+  const summary = (await server.inject({ url: '/api/cities', cookies })).json<CitiesSummary>();
+  assert.equal(summary.cities[0]!.playerName, 'Ana');
+  assert.equal(summary.buildingTypes[0]!.id, 'townCenter');
+  await server.close();
+});
+
+test('says when there is no room left', async () => {
+  const full = await loadCities(map, { minDistanceBetweenCities: 1000 });
+  const [ben] = await createPlayers(1);
+  await full.settle(database, ben!);
+  const server = createHttpServer({ map, cities: full, database, secureCookies: false });
+  const signUp = await server.inject({
+    method: 'POST',
+    url: '/api/accounts',
+    payload: { email: 'ana@example.com', password: 'a long password', playerName: 'Ana' },
+  });
+  const cookies = { session: signUp.cookies[0]!.value };
+  const response = await server.inject({ method: 'PUT', url: '/api/cities/mine', cookies });
+  assert.equal(response.statusCode, 409);
+  assert.deepEqual(response.json(), { problem: 'worldFull' });
+  await server.close();
+});

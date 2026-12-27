@@ -1,0 +1,7 @@
+[
+  {
+    "id": "townCenter",
+    "size": { "x": 4, "y": 4 },
+    "terrains": ["valley", "snow"]
+  }
+]

@@ -52,7 +52,7 @@ export class MapCamera {
   private angle = INITIAL_ANGLE;
   private turning: { from: number; to: number; start: number | undefined } | undefined;
 
-  constructor(map: MapSummary, element: HTMLElement, onMove: () => void) {
+  constructor(map: MapSummary, element: HTMLElement, start: { x: number; y: number }, onMove: () => void) {
     this.map = map;
     this.onMove = onMove;
     this.controls = new MapControls(this.camera, element);
@@ -62,7 +62,7 @@ export class MapCamera {
     this.controls.minZoom = MIN_ZOOM;
     this.controls.maxZoom = MAX_ZOOM;
 
-    this.controls.target.set(map.width / 2, 0, map.height / 2);
+    this.controls.target.set(start.x, 0, start.y);
     this.placeCamera();
     this.camera.zoom = INITIAL_ZOOM;
     this.controls.update();
@@ -127,6 +127,14 @@ export class MapCamera {
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(new THREE.Vector2(screenX / right - 1, 1 - screenY / top), this.camera);
     return raycaster.ray;
+  }
+
+  /** Where a point of the scene is on the screen, in pixels from its top left corner. */
+  screenPosition(point: THREE.Vector3): { x: number; y: number } {
+    const { right, top } = this.camera;
+    this.camera.updateMatrixWorld();
+    const { x, y } = point.clone().project(this.camera);
+    return { x: (x + 1) * right, y: (1 - y) * top };
   }
 
   /** Whether any part of the screen shows what is around the map. */

@@ -5,7 +5,7 @@ import type { Tile } from '../map/MapScene.ts';
 export function TilePanel({ tile, onClose }: { tile: Tile; onClose: () => void }) {
   const { x, y, terrain, passability } = tile;
   return (
-    <section className="tile-panel" aria-label="Selected tile">
+    <section className="selection-panel" aria-label="Selected tile">
       <button type="button" aria-label="Close" onClick={onClose}>
         ×
       </button>

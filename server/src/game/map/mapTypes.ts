@@ -22,6 +22,19 @@ export interface Resource {
   color: string;
 }
 
+/** A tile of the map, by its column and its row. */
+export interface MapPlace {
+  x: number;
+  y: number;
+}
+
+/** Everything about one tile. */
+export interface MapTile {
+  terrain: Terrain;
+  passability: Passability;
+  resource: Resource;
+}
+
 /** What a client needs to know before it asks for chunks. */
 export interface MapSummary {
   id: string;

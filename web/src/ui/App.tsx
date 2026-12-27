@@ -33,7 +33,7 @@ export function App() {
   if (player) {
     return (
       <>
-        <Game />
+        <Game player={player} />
         <PlayerBar player={player} onSignOut={() => setPlayer(null)} />
       </>
     );

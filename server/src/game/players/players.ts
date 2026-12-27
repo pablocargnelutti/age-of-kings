@@ -39,6 +39,12 @@ export async function findPlayer(database: Database, accountId: string): Promise
   return player ?? undefined;
 }
 
+/** The name of each player, by id. */
+export async function findPlayerNames(database: Database, ids: string[]): Promise<Map<string, string>> {
+  const players = await database.player.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+  return new Map(players.map(({ id, name }) => [id, name]));
+}
+
 function isValidName(name: string): boolean {
   return name.length >= MIN_NAME_LENGTH && name.length <= MAX_NAME_LENGTH && NAME_PATTERN.test(name);
 }

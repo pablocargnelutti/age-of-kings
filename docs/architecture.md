@@ -56,17 +56,20 @@ server/
     game/            Reglas y estado del juego
       map/
       players/       Quién es cada uno dentro del mundo
+      cities/        Dónde aparecen las ciudades, y sus edificios
+      files/         Lee los JSON que preparan el juego
     users/           Cuentas, contraseñas y sesiones
     database/        Abre la base de datos
     commands/        Tareas de quien administra el server
   prisma/            Las tablas y sus cambios
   maps/              Un mapa por carpeta: map1, map2...
+  rules/             Los números del juego, en JSON
   test/
 ```
 
 | Carpeta | Qué hace | Qué no hace | Puede importar |
 |---|---|---|---|
-| `main.ts` | Lee los ajustes, carga el mapa, abre la base de datos y abre el server | Reglas ni respuestas a clientes | Todas |
+| `main.ts` | Lee los ajustes, carga el mapa y las reglas, abre la base de datos y abre el server | Reglas ni respuestas a clientes | Todas |
 | `config/` | Lee y comprueba las variables de entorno | Reglas del juego | Ninguna |
 | `connections/` | Recibe el pedido, comprueba su forma, llama a quien sabe y responde | Decidir reglas | `game/`, `users/`, `database/` |
 | `game/` | Decide qué pasa en el juego | Saber de HTTP, de contraseñas o de quién está conectado | `database/` |
@@ -106,6 +109,24 @@ La **cuenta** es quién eres: email y contraseña. El **jugador** es quién eres
 - **Hoy hay un jugador por cuenta**, porque hay un solo mundo. Si algún día hay varios, cambia la tabla `players` y no la cuenta.
 - **Las contraseñas y las sesiones se guardan como un resumen** que no se puede deshacer. Quien lea la base de datos no puede entrar con lo que ve.
 
+### Ciudades
+
+**En uso.**
+
+- **La ciudad se crea la primera vez que el jugador entra al juego**, con `PUT /api/cities/mine`. Repetirlo no cambia nada. Así también la reciben las cuentas que ya existían.
+- **Los lugares posibles los dice cada mapa**, en `starts.json`. `Cities.ts` elige uno libre al azar.
+- **Las ciudades se fundan de a una.** Un candado en la base de datos evita que dos jugadores reciban el mismo lugar.
+- **Una ciudad pertenece a un mapa.** Si el server cambia de mapa, cada jugador recibe otra ciudad, y las anteriores quedan guardadas.
+
+### Los archivos de configuración
+
+Que las configuraciones estén en archivos fáciles de cambiar está **decidido**. Las carpetas están **en uso**.
+
+- **`maps/`** tiene lo que depende del mapa, como los lugares de inicio.
+- **`rules/`** tiene los números que valen para cualquier mapa, con un archivo por tema: `buildings.json`, `cities.json`.
+- **Se leen al arrancar.** Si algo está mal, el server no arranca y dice el archivo y el dato.
+- **`game/files/` los lee** y comprueba la forma de cada dato. Qué significan lo sabe la carpeta de cada tema.
+
 ### La base de datos
 
 **En uso.**
@@ -120,10 +141,10 @@ La **cuenta** es quién eres: email y contraseña. El **jugador** es quién eres
 
 **Sugerencia.** Una carpeta por tema del juego, al lado de `map/`, con el nombre que usaría un jugador: `cities/`, `people/`, `research/`, `trade/`, `combat/`.
 
-- Ya existen `map/` y `players/`.
+- Ya existen `map/`, `players/` y `cities/`. `files/` no es un tema: ayuda a los demás.
 - La carpeta se crea cuando se programa ese tema, no antes.
 - Un tema puede usar a otro, pero no en círculo. Si `cities/` usa `map/`, `map/` no usa `cities/`.
-- Los números que ajustan el juego, como tiempos y costos, van en JSON y no dentro del código. Que todo sea configurable con JSON está **decidido**; en qué carpeta van esos archivos falta definirlo.
+- Los números que ajustan el juego, como tiempos y costos, van en `rules/` y no dentro del código. Que todo sea configurable con JSON está **decidido**.
 
 ## 3. El web
 
@@ -164,7 +185,7 @@ Todo esto está **en uso**.
 - **Comentarios:** explican el porqué o una unidad de medida, no repiten lo que dice el código.
 - **Errores de quien prepara el juego**, como un mapa mal pintado: el server no arranca y dice el archivo y el píxel.
 - **Errores de un cliente**, como pedir algo que no existe: el server responde con el código HTTP que corresponde y sigue funcionando.
-- **Tests:** van en `test/`, con el nombre de lo que prueban (`mapLoader.test.ts`). Toda regla nueva de `game/` lleva el suyo (**sugerencia**). Los que usan la base de datos van contra un PostgreSQL de verdad, en una base aparte que se vacía sola. Hoy la usa un solo archivo, `sessionRoutes.test.ts`; si otro la necesita, hay que evitar que corran a la vez.
+- **Tests:** van en `test/`, con el nombre de lo que prueban (`mapLoader.test.ts`). Toda regla nueva de `game/` lleva el suyo (**sugerencia**). Los que usan la base de datos van contra un PostgreSQL de verdad, en una base aparte que se vacía sola. Cada archivo de test que la necesita usa la suya, porque corren a la vez: `openTestDatabase('cities')`.
 
 ## 5. Pasos para agregar algo
 
@@ -189,4 +210,4 @@ No frena nada de lo que ya funciona. Cada punto se decide cuando haga falta y se
 | Cómo avanza el tiempo del juego | Al programar construcciones o viajes |
 | Confirmar el email y recuperar la contraseña por correo. Hace falta un servicio de envío | Antes de publicar el juego |
 | Dónde se publica, con HTTPS y copias de la base de datos | Antes de publicar el juego |
-| En qué carpeta van los JSON con las reglas de una partida | Al programar la primera regla con números |
+| Cómo se entera el web de una ciudad nueva sin recargar la página | Al resolver cómo avisa el server |

@@ -50,6 +50,42 @@ model Player {
   nameKey   String   @unique @map("name_key")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   account   Account  @relation(fields: [accountId], references: [id])
+  cities    City[]
 
   @@map("players")
+}
+
+// --- game/cities/ ---
+
+/// A city of a player. It has a center and no fixed shape: it is as big as its buildings.
+model City {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  playerId  String     @map("player_id") @db.Uuid
+  /// Folder of the map where it is, because the server can change to another map.
+  mapId     String     @map("map_id")
+  /// The tile of its center.
+  x         Int
+  y         Int
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  player    Player     @relation(fields: [playerId], references: [id])
+  buildings Building[]
+
+  /// For now, each player has one city.
+  @@unique([playerId, mapId])
+  @@map("cities")
+}
+
+model Building {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  cityId    String   @map("city_id") @db.Uuid
+  /// An id of `rules/buildings.json`.
+  type      String
+  /// The tile of its corner with the lowest x and y.
+  x         Int
+  y         Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  city      City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
+
+  @@index([cityId])
+  @@map("buildings")
 }
