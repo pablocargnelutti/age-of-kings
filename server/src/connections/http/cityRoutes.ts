@@ -14,6 +14,11 @@ const PROBLEM_STATUS: Record<CityProblem, number> = {
   cannotWorkThere: 409,
   tooManyWorkers: 409,
   notEnoughPeople: 409,
+  researchMissing: 409,
+  cannotStudyThere: 409,
+  alreadyStudying: 409,
+  alreadyResearched: 409,
+  notStudying: 409,
   outsideMap: 400,
   wrongTerrain: 409,
   resourceInTheWay: 409,
@@ -45,6 +50,12 @@ const workersBodySchema = {
   // The biggest number that the database keeps.
   properties: { workers: { type: 'integer', minimum: 0, maximum: 2_147_483_647 } },
   required: ['workers'],
+};
+
+const researchBodySchema = {
+  type: 'object',
+  properties: { research: { type: 'string' } },
+  required: ['research'],
 };
 
 export interface CityRoutesOptions {
@@ -96,5 +107,19 @@ export async function cityRoutes(server: FastifyInstance, { cities, database }: 
     { schema: { params: buildingParamsSchema, body: workersBodySchema } },
     async (request): Promise<CityEconomy> =>
       cities.assignWorkers(database, request.player, request.params.buildingId, request.body.workers),
+  );
+
+  server.post<{ Params: { buildingId: string }; Body: { research: string } }>(
+    '/cities/mine/buildings/:buildingId/research',
+    { schema: { params: buildingParamsSchema, body: researchBodySchema } },
+    async (request): Promise<CityEconomy> =>
+      cities.startResearch(database, request.player, request.params.buildingId, request.body.research),
+  );
+
+  server.delete<{ Params: { buildingId: string } }>(
+    '/cities/mine/buildings/:buildingId/research',
+    { schema: { params: buildingParamsSchema } },
+    async (request): Promise<CityEconomy> =>
+      cities.cancelResearch(database, request.player, request.params.buildingId),
   );
 }

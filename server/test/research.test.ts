@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict';
+import { after, before, beforeEach, test } from 'node:test';
+import { createHttpServer } from '../src/connections/http/httpServer.ts';
+import type { PrismaClient } from '../src/database/database.ts';
+import { checkResearch } from '../src/game/cities/checkResearch.ts';
+import type { Cities } from '../src/game/cities/Cities.ts';
+import type { Building, BuildingRequest, BuildingType, CityEconomy, CityProblem } from '../src/game/cities/cityTypes.ts';
+import { GameMap } from '../src/game/map/GameMap.ts';
+import { createPlayer } from '../src/game/players/players.ts';
+import type { Player } from '../src/game/players/playerTypes.ts';
+import type { ResearchType } from '../src/game/research/researchTypes.ts';
+import { loadCities } from './loadCities.ts';
+import { clearDatabase, openTestDatabase } from './testDatabase.ts';
+
+const SIZE = 60;
+const START = new Date('2100-01-01T00:00:00Z');
+
+/** All valley, with two places to start. The center of the first covers from 18 to 21. */
+function createMap(): GameMap {
+  const tiles = SIZE * SIZE;
+  return new GameMap({
+    id: 'field',
+    name: 'Field',
+    width: SIZE,
+    height: SIZE,
+    terrains: ['valley', 'snow'].map((id) => ({ id, color: '#000000', elevation: 0, passability: ['land'] })),
+    passabilities: [{ id: 'land', color: '#000000', land: true, ship: false }],
+    resources: ['none', 'wood'].map((id) => ({ id, color: '#000000' })),
+    terrainLayer: new Uint8Array(tiles),
+    passabilityLayer: new Uint8Array(tiles),
+    resourceLayer: new Uint8Array(tiles),
+    elevationLayer: new Float32Array(tiles),
+    starts: [{ x: 20, y: 20 }, { x: 40, y: 20 }],
+  });
+}
+
+let database: PrismaClient;
+let cities: Cities;
+let ana: Player;
+let centerId: string;
+
+before(async () => {
+  database = await openTestDatabase('research');
+  cities = await loadCities(createMap(), { minDistanceBetweenCities: 10 });
+});
+
+beforeEach(async () => {
+  await clearDatabase(database);
+  ana = await addPlayer('Ana');
+  await cities.settle(database, ana, () => 0);
+  await database.city.updateMany({ data: { stockCountedAt: START } });
+  await database.building.updateMany({ data: { finishedAt: START } });
+  centerId = (await database.building.findFirstOrThrow()).id;
+});
+
+after(() => database?.$disconnect());
+
+async function addPlayer(name: string): Promise<Player> {
+  const account = await database.account.create({ data: { email: `${name}@example.com`, passwordHash: '' } });
+  return createPlayer(database, account.id, name);
+}
+
+function minute(minutes: number): Date {
+  return new Date(START.getTime() + minutes * 60_000);
+}
+
+const FARM: BuildingRequest = { type: 'farm', x: 18, y: 24, turn: 0 };
+const LIBRARY: BuildingRequest = { type: 'library', x: 24, y: 18, turn: 0 };
+
+function build(request: BuildingRequest, minutes: number): Promise<Building> {
+  return cities.build(database, ana, request, minute(minutes));
+}
+
+function study(research: string, minutes: number, buildingId = centerId): Promise<CityEconomy> {
+  return cities.startResearch(database, ana, buildingId, research, minute(minutes));
+}
+
+function look(minutes: number): Promise<CityEconomy> {
+  return cities.getEconomy(database, ana, minute(minutes));
+}
+
+async function assertProblem(action: Promise<unknown>, problem: CityProblem): Promise<void> {
+  await assert.rejects(action, { name: 'CityError', problem });
+}
+
+function assertNear(actual: number, expected: number): void {
+  assert.ok(Math.abs(actual - expected) < 0.001, `${actual} is not ${expected}`);
+}
+
+test('a research costs resources and occupies people until its time passes', async () => {
+  const started = await study('tools', 0);
+  assert.equal(started.freePeople, 8);
+  assert.equal(started.stock[1]!.amount, 80);
+  assert.deepEqual(started.studyPlaces[0]!.current, { research: 'tools', secondsLeft: 120 });
+  assert.equal(started.secondsToNextChange, 120);
+  assert.deepEqual(started.researched, []);
+
+  const finished = await look(2);
+  assert.equal(finished.freePeople, 10);
+  assert.equal(finished.studyPlaces[0]!.current, null);
+  assert.deepEqual(finished.researched, ['tools']);
+});
+
+test('a building can need research, which has to be finished', async () => {
+  await assertProblem(build(LIBRARY, 0), 'researchMissing');
+  await study('tools', 0);
+  await assertProblem(build(LIBRARY, 1), 'researchMissing');
+  await build(LIBRARY, 2);
+});
+
+test('research can need other research', async () => {
+  const farm = await build(FARM, 0);
+  await assertProblem(study('barns', 2, farm.id), 'researchMissing');
+  await study('tools', 2);
+  await assertProblem(study('barns', 3, farm.id), 'researchMissing');
+  await study('barns', 4, farm.id);
+});
+
+test('each research has its kind of building, which has to be finished', async () => {
+  await assertProblem(study('barns', 0), 'cannotStudyThere');
+  await assertProblem(study('magic', 0), 'cannotStudyThere');
+  const farm = await build(FARM, 0);
+  await assertProblem(study('barns', 1, farm.id), 'cannotStudyThere');
+});
+
+test('a building studies one thing at a time, and nothing is studied twice', async () => {
+  await study('tools', 0);
+  await assertProblem(study('tools', 1), 'alreadyResearched');
+  await assertProblem(study('treasure', 1), 'alreadyStudying');
+  await assertProblem(study('tools', 5), 'alreadyResearched');
+});
+
+test('rejects what the city cannot pay, or has no people for', async () => {
+  await assertProblem(study('treasure', 0), 'notEnoughResources');
+  await assertProblem(study('census', 0), 'notEnoughPeople');
+  const farm = await build(FARM, 0);
+  await study('tools', 2);
+  await assertProblem(cities.assignWorkers(database, ana, farm.id, 9, minute(2)), 'tooManyWorkers');
+  assert.equal((await cities.assignWorkers(database, ana, farm.id, 8, minute(2))).freePeople, 0);
+});
+
+test('two requests at once start it only once', async () => {
+  const results = await Promise.allSettled([study('tools', 0), study('tools', 0)]);
+  assert.equal(results.filter(({ status }) => status === 'fulfilled').length, 1);
+  assert.equal((await look(0)).stock[1]!.amount, 80);
+});
+
+test('production grows from the moment when the research is finished', async () => {
+  const farm = await build(FARM, 0);
+  await cities.assignWorkers(database, ana, farm.id, 1, minute(2));
+  await study('tools', 2);
+  // 3 per minute for 2 minutes, and then 4.5 for 10.
+  const { stock, workplaces } = await look(14);
+  assertNear(stock[0]!.amount, 51);
+  assertNear(stock[0]!.perMinute, 4.5);
+  assertNear(workplaces[0]!.perMinute, 4.5);
+});
+
+test('storage and construction improve too', async () => {
+  await study('tools', 0);
+  assert.equal((await build({ type: 'house', x: 24, y: 20, turn: 0 }, 1)).buildSeconds, 60);
+  const farm = await build(FARM, 2);
+  assert.equal(farm.buildSeconds, 60);
+  assert.equal((await look(3)).buildTimeFactor, 0.5);
+
+  await study('barns', 3, farm.id);
+  assert.deepEqual((await look(3)).stock.map(({ capacity }) => capacity), [400, 200]);
+  assert.deepEqual((await look(4)).stock.map(({ capacity }) => capacity), [500, 250]);
+});
+
+test('cancelling loses what was paid, and it can start again', async () => {
+  await study('tools', 0);
+  const { freePeople, stock } = await cities.cancelResearch(database, ana, centerId, minute(1));
+  assert.equal(freePeople, 10);
+  assert.equal(stock[1]!.amount, 80);
+  assert.deepEqual((await look(10)).researched, []);
+  await assertProblem(cities.cancelResearch(database, ana, centerId, minute(10)), 'notStudying');
+
+  await study('tools', 10);
+  await assertProblem(cities.cancelResearch(database, ana, centerId, minute(12)), 'notStudying');
+});
+
+test('demolishing a building loses what is being studied there, but not what is known', async () => {
+  await study('tools', 0);
+  const farm = await build(FARM, 0);
+  await study('barns', 2, farm.id);
+  await cities.demolish(database, ana, farm.id, minute(2.5));
+  assert.deepEqual((await look(10)).researched, ['tools']);
+
+  const other = await build(FARM, 10);
+  await study('barns', 12, other.id);
+  await cities.demolish(database, ana, other.id, minute(13));
+  assert.deepEqual((await look(13)).researched, ['tools', 'barns']);
+});
+
+test('each player has their own research and buildings', async () => {
+  const ben = await addPlayer('Ben');
+  await cities.settle(database, ben);
+  await study('tools', 0);
+  assert.deepEqual((await cities.getEconomy(database, ben, minute(5))).researched, []);
+  await assertProblem(cities.startResearch(database, ben, centerId, 'tools', minute(5)), 'buildingNotFound');
+  await assertProblem(cities.cancelResearch(database, ben, centerId, minute(1)), 'buildingNotFound');
+});
+
+test('rejects rules that name something unknown, or that need each other', () => {
+  const place = (id: string, requires: string[] = []): BuildingType => ({
+    id,
+    name: id,
+    model: 'house',
+    buildable: true,
+    size: { x: 1, y: 1 },
+    terrains: ['valley'],
+    buildSeconds: 0,
+    requires,
+    cost: {},
+    storage: {},
+  });
+  const research = (id: string, changes: Partial<ResearchType> = {}): ResearchType => ({
+    id,
+    name: id,
+    studiedAt: 'center',
+    requires: [],
+    cost: {},
+    researchSeconds: 0,
+    researchers: 0,
+    effects: [],
+    ...changes,
+  });
+  const center = place('center');
+  const check = (types: ResearchType[], others: BuildingType[] = []) => () =>
+    checkResearch(types, [center, ...others], [], center);
+
+  check([research('a'), research('b', { studiedAt: 'school' })], [place('school', ['a'])])();
+  assert.throws(check([research('a', { studiedAt: 'moon' })]), /unknown building "moon"/);
+  assert.throws(check([], [place('school', ['a'])]), /unknown research "a"/);
+  assert.throws(check([research('a', { cost: { gold: 1 } })]), /"a" has the resource "gold"/);
+  const circle = [research('a', { requires: ['b'] }), research('b', { requires: ['a'] }), research('c')];
+  assert.throws(check(circle), /"a", "b" can never be studied/);
+  // It can only be studied in the building that it allows.
+  assert.throws(check([research('a', { studiedAt: 'school' })], [place('school', ['a'])]), /"a" can never be studied/);
+});
+
+test('the player studies through the server', async () => {
+  const server = createHttpServer({ map: createMap(), cities, database, secureCookies: false });
+  const signUp = await server.inject({
+    method: 'POST',
+    url: '/api/accounts',
+    payload: { email: 'cleo@example.com', password: 'a long password', playerName: 'Cleo' },
+  });
+  const cookies = { session: signUp.cookies[0]!.value };
+  await server.inject({ method: 'PUT', url: '/api/cities/mine', cookies });
+  const economy = await server.inject({ url: '/api/cities/mine/economy', cookies });
+  const { buildingId } = economy.json<CityEconomy>().studyPlaces[0]!;
+  const url = `/api/cities/mine/buildings/${buildingId}/research`;
+  const start = (payload: object) => server.inject({ method: 'POST', url, cookies, payload });
+
+  assert.equal((await start({ research: 'tools' })).json<CityEconomy>().freePeople, 8);
+  const repeated = await start({ research: 'tools' });
+  assert.equal(repeated.statusCode, 409);
+  assert.deepEqual(repeated.json(), { problem: 'alreadyResearched' });
+  assert.equal((await start({})).statusCode, 400);
+  const cancelled = await server.inject({ method: 'DELETE', url, cookies });
+  assert.equal(cancelled.json<CityEconomy>().freePeople, 10);
+  assert.equal((await server.inject({ method: 'DELETE', url })).statusCode, 401);
+  await server.close();
+});

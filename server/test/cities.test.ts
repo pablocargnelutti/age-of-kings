@@ -108,6 +108,10 @@ for (const mapId of ['map1', 'map2']) {
   });
 }
 
+test('the rules of the game are valid', async () => {
+  await loadCities(map, {}, path.join(import.meta.dirname, '../rules'));
+});
+
 test('rejects starts where the first building does not fit', async () => {
   const { buildingTypes: [type], resources } = await cities.getSummary(database);
   const rules = {
@@ -117,9 +121,9 @@ test('rejects starts where the first building does not fit', async () => {
     minGapBetweenBuildings: 1,
     maxGapBetweenBuildings: 3,
   };
-  assert.throws(() => new Cities(map, [type!], resources, rules), /map2\/starts\.json: "townCenter" does not fit at .* wrongTerrain/);
-  assert.throws(() => new Cities(map, [{ ...type!, terrains: ['valey'] }], resources, rules), /unknown terrain "valey"/);
-  assert.throws(() => new Cities(map, [{ ...type!, cost: { gold: 1 } }], resources, rules), /"townCenter" has the resource "gold"/);
+  assert.throws(() => new Cities(map, [type!], resources, rules, []), /map2\/starts\.json: "townCenter" does not fit at .* wrongTerrain/);
+  assert.throws(() => new Cities(map, [{ ...type!, terrains: ['valey'] }], resources, rules, []), /unknown terrain "valey"/);
+  assert.throws(() => new Cities(map, [{ ...type!, cost: { gold: 1 } }], resources, rules, []), /"townCenter" has the resource "gold"/);
 });
 
 test('a start where somebody has built is not used', async () => {

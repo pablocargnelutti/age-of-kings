@@ -6,6 +6,8 @@ import type { MapAssets } from '../map/mapAssets.ts';
 import { MapScene, type Selection } from '../map/MapScene.ts';
 import { BuildingPanel } from './BuildingPanel.tsx';
 import { Hud } from './hud/Hud.tsx';
+import type { HudGame } from './hud/hudTypes.ts';
+import { ResearchPopup } from './hud/ResearchPopup.tsx';
 import { PlacementBar } from './PlacementBar.tsx';
 import { ResourceBar } from './ResourceBar.tsx';
 import { TilePanel } from './TilePanel.tsx';
@@ -29,6 +31,8 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
   const [selection, setSelection] = useState<Selection>();
   const [placement, setPlacement] = useState<Placement>();
   const [buildProblem, setBuildProblem] = useState<CityProblem | 'noAnswer'>();
+  /** The building whose research is open. */
+  const [studyingAt, setStudyingAt] = useState<string>();
   /** While the server answers, another click does not build again. */
   const isBuilding = useRef(false);
   const hasCity = world.cities.some((city) => city.playerId === playerId);
@@ -109,6 +113,8 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
     scene.current?.startPlacing(typeId);
   };
 
+  const game: HudGame = { world, assets, economy, updateEconomy: update, startPlacing };
+
   return (
     <main>
       <div ref={container} className="map" />
@@ -125,11 +131,13 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
           {...selection.building}
           buildingTypes={world.buildingTypes}
           resources={world.resources}
+          researchTypes={world.researchTypes}
           canDemolish={
             selection.building.city.playerId === playerId && selection.building.building.type !== world.firstBuilding
           }
           economy={economy}
           onEconomyChange={update}
+          onOpenResearch={() => setStudyingAt(selection.building.building.id)}
           onDemolished={() => {
             refresh();
             scene.current?.removeBuilding(selection.building.building.id);
@@ -148,7 +156,10 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
           onCancel={() => scene.current?.stopPlacing()}
         />
       )}
-      {hasCity && !placement && <Hud game={{ world, assets, economy, startPlacing }} />}
+      {hasCity && !placement && <Hud game={game} />}
+      {studyingAt !== undefined && (
+        <ResearchPopup game={game} buildingId={studyingAt} onClose={() => setStudyingAt(undefined)} />
+      )}
       <div className="navigation">
         <button type="button" title="Turn (Q)" aria-label="Turn clockwise" onClick={() => scene.current?.turn(1)}>
           ↻

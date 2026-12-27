@@ -45,6 +45,24 @@ export function asList(value: unknown, label: string): unknown[] {
   return value;
 }
 
+/** A list of texts, which can be empty. */
+export function asIds(value: unknown, label: string): string[] {
+  if (!Array.isArray(value)) throw new GameFileError(`${label} must be a list of ids`);
+  return value.map((item: unknown) => asString(item, label));
+}
+
+/** How much of each resource, by its id. */
+export function asAmounts(value: unknown, label: string): Record<string, number> {
+  const entries = Object.entries(asObject(value, label));
+  return Object.fromEntries(entries.map(([resource, amount]) => [resource, asWholeNumber(amount, `${label}, "${resource}",`)]));
+}
+
+export function assertUniqueIds(things: { id: string }[], file: string): void {
+  things.forEach(({ id }, index) => {
+    if (things.findIndex((other) => other.id === id) !== index) throw new GameFileError(`${file}: "${id}" is repeated`);
+  });
+}
+
 export function asBoolean(value: unknown, label: string): boolean {
   if (typeof value !== 'boolean') throw new GameFileError(`${label} must be true or false`);
   return value;

@@ -1,6 +1,17 @@
 import { GameFileError } from '../files/GameFileError.ts';
-import { asBoolean, asList, asObject, asPositiveNumber, asString, asWholeNumber, readJson } from '../files/jsonFile.ts';
-import type { Amounts, BuildingType, CityRules, ResourceType, Work } from './cityTypes.ts';
+import {
+  asAmounts,
+  asBoolean,
+  asIds,
+  asList,
+  asObject,
+  asPositiveNumber,
+  asString,
+  assertUniqueIds,
+  asWholeNumber,
+  readJson,
+} from '../files/jsonFile.ts';
+import type { BuildingType, CityRules, ResourceType, Work } from './cityTypes.ts';
 
 export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
   const types = asList(await readJson(file), `${file}:`).map((item, index): BuildingType => {
@@ -19,8 +30,9 @@ export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
       },
       terrains: terrains.map((terrain) => asString(terrain, `${file}: "terrains" of "${id}"`)),
       buildSeconds: asWholeNumber(entry.buildSeconds, `${file}: "buildSeconds" of "${id}"`),
-      cost: readAmounts(entry.cost ?? {}, `${file}: "cost" of "${id}"`),
-      storage: readAmounts(entry.storage ?? {}, `${file}: "storage" of "${id}"`),
+      requires: asIds(entry.requires ?? [], `${file}: "requires" of "${id}"`),
+      cost: asAmounts(entry.cost ?? {}, `${file}: "cost" of "${id}"`),
+      storage: asAmounts(entry.storage ?? {}, `${file}: "storage" of "${id}"`),
     };
     if (entry.work !== undefined) type.work = readWork(entry.work, `${file}: "work" of "${id}"`);
     if (entry.maxDistanceFromCenter !== undefined) {
@@ -67,17 +79,6 @@ export async function readCityRules(file: string, buildingTypes: BuildingType[])
       minGapBetweenBuildings,
     ),
   };
-}
-
-function assertUniqueIds(things: { id: string }[], file: string): void {
-  things.forEach(({ id }, index) => {
-    if (things.findIndex((other) => other.id === id) !== index) throw new GameFileError(`${file}: "${id}" is repeated`);
-  });
-}
-
-function readAmounts(value: unknown, label: string): Amounts {
-  const entries = Object.entries(asObject(value, label));
-  return Object.fromEntries(entries.map(([resource, amount]) => [resource, asWholeNumber(amount, `${label}, "${resource}",`)]));
 }
 
 function readWork(value: unknown, label: string): Work {

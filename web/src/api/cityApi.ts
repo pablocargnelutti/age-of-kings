@@ -6,6 +6,7 @@ import type {
   CityEconomy as EconomyAnswer,
   CityProblem,
   Building as BuildingAnswer,
+  StudyPlace as StudyPlaceAnswer,
 } from '../../../server/src/game/cities/cityTypes.ts';
 import { HttpError, requestAsPlayer } from './http.ts';
 
@@ -20,9 +21,12 @@ export type {
   SpotProblem,
   Workplace,
 } from '../../../server/src/game/cities/cityTypes.ts';
+export type { ResearchEffect, ResearchType } from '../../../server/src/game/research/researchTypes.ts';
 
 export interface Building extends BuildingRequest {
   id: string;
+  /** What its whole construction takes, or took. */
+  buildSeconds: number;
   /** When its construction ends, in milliseconds of `Date.now()` in this browser. */
   finishesAt: number;
 }
@@ -35,10 +39,16 @@ export interface CitiesSummary extends Omit<CitiesAnswer, 'cities'> {
   cities: City[];
 }
 
-export interface CityEconomy extends Omit<EconomyAnswer, 'secondsToNextChange'> {
+export interface StudyPlace extends Omit<StudyPlaceAnswer, 'current'> {
+  /** What is being studied, and when it ends in milliseconds of `Date.now()` in this browser. */
+  current: { research: string; finishesAt: number } | undefined;
+}
+
+export interface CityEconomy extends Omit<EconomyAnswer, 'secondsToNextChange' | 'studyPlaces'> {
+  studyPlaces: StudyPlace[];
   /** When its amounts were counted, in milliseconds of `Date.now()` in this browser. */
   countedAt: number;
-  /** When a building is finished and the rest is no longer true. `undefined` if none is under construction. */
+  /** When a building or a research is finished and the rest is no longer true. `undefined` if there is none. */
   changesAt: number | undefined;
 }
 
@@ -84,6 +94,22 @@ export async function assignWorkers(buildingId: string, workers: number): Promis
   return readEconomy(answer);
 }
 
+/** Starts to study something in a building of the player. */
+export async function startResearch(buildingId: string, research: string): Promise<CityEconomy> {
+  const answer = await requestAsPlayer<EconomyAnswer>(`/api/cities/mine/buildings/${buildingId}/research`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ research }),
+  });
+  return readEconomy(answer);
+}
+
+/** Stops what is being studied in a building of the player. */
+export async function cancelResearch(buildingId: string): Promise<CityEconomy> {
+  const url = `/api/cities/mine/buildings/${buildingId}/research`;
+  return readEconomy(await requestAsPlayer<EconomyAnswer>(url, { method: 'DELETE' }));
+}
+
 /** How much of a resource there is at a moment, in milliseconds of `Date.now()`. */
 export function stockAt({ stock, countedAt }: CityEconomy, resource: string, now: number): number {
   const item = stock.find((other) => other.resource === resource);
@@ -104,8 +130,16 @@ function readBuilding({ secondsLeft, ...building }: BuildingAnswer): Building {
   return { ...building, finishesAt: Date.now() + secondsLeft * 1000 };
 }
 
-function readEconomy({ secondsToNextChange, ...economy }: EconomyAnswer): CityEconomy {
+function readEconomy({ secondsToNextChange, studyPlaces, ...economy }: EconomyAnswer): CityEconomy {
   const countedAt = Date.now();
   const changesAt = secondsToNextChange === null ? undefined : countedAt + secondsToNextChange * 1000;
-  return { ...economy, countedAt, changesAt };
+  return {
+    ...economy,
+    studyPlaces: studyPlaces.map(({ current, ...place }) => ({
+      ...place,
+      current: current ? { research: current.research, finishesAt: countedAt + current.secondsLeft * 1000 } : undefined,
+    })),
+    countedAt,
+    changesAt,
+  };
 }

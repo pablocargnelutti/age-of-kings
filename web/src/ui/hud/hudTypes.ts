@@ -8,6 +8,8 @@ export interface HudGame {
   assets: MapAssets;
   /** `undefined` until the server answers. */
   economy: CityEconomy | undefined;
+  /** Shows what the server has just answered about the economy. */
+  updateEconomy: (economy: CityEconomy) => void;
   /** Shows a building over the map, for the player to choose its place. */
   startPlacing: (typeId: string) => void;
 }

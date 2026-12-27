@@ -1,0 +1,21 @@
+[
+  {
+    "id": "tools",
+    "name": "Tools",
+    "studiedAt": "townCenter",
+    "cost": { "wood": 20 },
+    "researchSeconds": 120,
+    "researchers": 2,
+    "effects": [{ "type": "production", "resource": "food", "percent": 50 }, { "type": "buildTime", "percent": -50 }]
+  },
+  {
+    "id": "barns",
+    "name": "Barns",
+    "studiedAt": "farm",
+    "requires": ["tools"],
+    "researchSeconds": 60,
+    "effects": [{ "type": "storage", "percent": 25 }]
+  },
+  { "id": "census", "name": "Census", "studiedAt": "townCenter", "researchSeconds": 60, "researchers": 11 },
+  { "id": "treasure", "name": "Treasure", "studiedAt": "townCenter", "cost": { "wood": 101 }, "researchSeconds": 60 }
+]

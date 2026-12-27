@@ -1,29 +1,35 @@
 import { useEffect, useState } from 'react';
-import { type BuildingType, type CityEconomy, demolish, getCityProblem, type ResourceType } from '../api/cityApi.ts';
+import { type BuildingType, type CityEconomy, demolish, getCityProblem, type ResearchType, type ResourceType } from '../api/cityApi.ts';
 import type { PlacedBuilding } from '../map/CityModels.ts';
 import { BUILDING_PROBLEMS } from './buildingTexts.ts';
 import { formatDuration } from './formatDuration.ts';
 import { nameOf } from './names.ts';
+import { StudyStatus } from './StudyStatus.tsx';
 import { WorkerControls } from './WorkerControls.tsx';
 
 export interface BuildingPanelProps extends PlacedBuilding {
   buildingTypes: BuildingType[];
   resources: ResourceType[];
+  researchTypes: ResearchType[];
   /** Whether the player owns it and it can be demolished. */
   canDemolish: boolean;
   /** The one of the player who is looking, who may not own this building. */
   economy: CityEconomy | undefined;
   onEconomyChange: (economy: CityEconomy) => void;
+  /** Shows what can be studied in this building. */
+  onOpenResearch: () => void;
   onDemolished: () => void;
   onClose: () => void;
 }
 
 /** What the player can see about the selected building. */
 export function BuildingPanel(props: BuildingPanelProps) {
-  const { building, city, buildingTypes, resources, canDemolish, economy, onEconomyChange, onDemolished, onClose } = props;
+  const { building, city, buildingTypes, resources, researchTypes, canDemolish, economy } = props;
+  const { onEconomyChange, onOpenResearch, onDemolished, onClose } = props;
   const secondsLeft = useSecondsUntil(building.finishesAt);
   const type = buildingTypes.find(({ id }) => id === building.type);
   const workplace = economy?.workplaces.find(({ buildingId }) => buildingId === building.id);
+  const studyPlace = economy?.studyPlaces.find(({ buildingId }) => buildingId === building.id);
   return (
     <section className="selection-panel" aria-label="Selected building">
       <button type="button" className="close" aria-label="Close" onClick={onClose}>
@@ -33,7 +39,7 @@ export function BuildingPanel(props: BuildingPanelProps) {
       {type && secondsLeft > 0 && (
         <>
           <p>Under construction: {formatDuration(secondsLeft)} left</p>
-          <progress aria-label="Construction" max={type.buildSeconds} value={type.buildSeconds - secondsLeft} />
+          <progress aria-label="Construction" max={building.buildSeconds} value={building.buildSeconds - secondsLeft} />
         </>
       )}
       {economy && workplace && type?.work && (
@@ -45,6 +51,7 @@ export function BuildingPanel(props: BuildingPanelProps) {
           onEconomyChange={onEconomyChange}
         />
       )}
+      {studyPlace && <StudyStatus place={studyPlace} researchTypes={researchTypes} onOpen={onOpenResearch} />}
       <p>City of {city.playerName}</p>
       <p>
         Tile {building.x}, {building.y}

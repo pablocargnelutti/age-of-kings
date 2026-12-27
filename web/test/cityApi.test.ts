@@ -10,6 +10,9 @@ const economy: CityEconomy = {
     { resource: 'wood', amount: 250, capacity: 200, perMinute: 6 },
   ],
   workplaces: [],
+  studyPlaces: [],
+  researched: [],
+  buildTimeFactor: 1,
   countedAt: 0,
   changesAt: undefined,
 };

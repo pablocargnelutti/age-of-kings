@@ -52,6 +52,8 @@ Then open http://localhost:5173 and create an account. Controls of the map:
   On a touch screen, tap the place and then ✓. Turn it with ⟳ or with the key R, and cancel with × or with Escape.
 - Put people to work in a farm or a lumber camp with − and +, in the panel that opens when you tap it. The bar at the top
   says what your city has, what it makes per minute and how many people are free.
+- Open the research with its button at the bottom, or with the key T. The panel of a building where something is studied
+  also opens its own.
 - Demolish a building of yours, or cancel its construction, from the panel that opens when you tap it.
 - Tap the minimap to go to that place. Its white frame is what the screen shows.
 
@@ -67,9 +69,11 @@ for example `MAP_ID=map2 npm run dev`. Settings can also be written in `server/.
 | `PUT /api/cities/mine` | Gives the player their city the first time. After that, it changes nothing |
 | `POST /api/cities/mine/buildings` | Starts a building: `{ "type": "house", "x": 140, "y": 88, "turn": 0 }`. Answers with it, or with the problem |
 | `DELETE /api/cities/mine/buildings/:buildingId` | Demolishes a building, or cancels its construction. The center of the city stays |
-| `GET /api/cities/mine/economy` | People, food, wood and workplaces of the city of the player. Nobody else can see them |
+| `GET /api/cities/mine/economy` | People, food, wood, workplaces and research of the player. Nobody else can see them |
 | `PUT /api/cities/mine/buildings/:buildingId/workers` | Changes how many people work in a building: `{ "workers": 3 }`. Answers with the new economy, or with the problem |
-| `GET /api/cities` | The types of buildings, and every city with its owner and its buildings |
+| `POST /api/cities/mine/buildings/:buildingId/research` | Starts to study something there: `{ "research": "basicTools" }`. Answers with the new economy, or with the problem |
+| `DELETE /api/cities/mine/buildings/:buildingId/research` | Stops what is being studied there. What was paid is lost |
+| `GET /api/cities` | The types of buildings and of research, and every city with its owner and its buildings |
 | `GET /api/map` | Name, size, terrains, passabilities and resources of the map |
 | `GET /api/map/overview` | Terrain and passability of the whole map, reduced to 256 tiles per side at most |
 | `GET /api/map/chunks/:chunkX/:chunkY` | Terrain, passability, resources and elevation of 50 x 50 tiles |
@@ -103,6 +107,7 @@ server/
       map/
       players/     Who each person is inside the world
       cities/      Where cities appear, their buildings, their people and what they make
+      research/    What each player has studied, and what they gain with it
       files/       Reads the JSON files that prepare the game
     users/         Accounts, passwords and sessions
     database/      Opens the database
@@ -198,7 +203,8 @@ The numbers of the game are in `server/rules/`. Change them and restart the serv
 
 | File | Contents |
 |---|---|
-| `buildings.json` | Types of buildings: `name` for the players, `model`, size in tiles, terrains where they can stand, `buildSeconds` in real time, and whether players can build them (`buildable`). Optional: `cost`, `storage`, `work` and `maxDistanceFromCenter` |
+| `buildings.json` | Types of buildings: `name` for the players, `model`, size in tiles, terrains where they can stand, `buildSeconds` in real time, and whether players can build them (`buildable`). Optional: `requires`, `cost`, `storage`, `work` and `maxDistanceFromCenter` |
+| `research.json` | What players can study: `name` for the players, `studiedAt` with the building, and `researchSeconds` in real time. Optional: `description`, `icon`, `requires`, `cost`, `researchers` and `effects` |
 | `resources.json` | What cities keep: `name` for the players, `startingAmount` of a new city and, optionally, `icon` |
 | `cities.json` | `firstBuilding` and `people`, which every city has from the beginning, and `minDistanceBetweenCities`, in tiles between centers. `minGapBetweenBuildings` and `maxGapBetweenBuildings`, in free tiles between edges |
 
@@ -219,7 +225,35 @@ The numbers of the game are in `server/rules/`. Change them and restart the serv
 - `model` is the name of a 3D model of `web/src/map/buildingModels.ts`: `townCenter`, `house`, `workshop`, `farm`,
   `lumberCamp` or `watchtower`. Several buildings can share one. A building whose model does not exist cannot be chosen,
   and the list of buildings and the tests of the web client say so.
-- `icon` is the name of an icon of `web/src/ui/ResourceIcon.tsx`: `wheat` or `log`. Without it, a resource shows a sack.
+- `requires` is a list of ids of `research.json`. A building needs all of them finished before it can be built, and a
+  research before it can be studied. Buildings that already exist keep working.
+- `icon`, in `resources.json`, is the name of an icon of `web/src/ui/ResourceIcon.tsx`: `wheat` or `log`. Without it, a resource shows a sack.
+
+A research looks like this one. It is studied in any finished building of the type `studiedAt`, one at a time in each:
+
+```json
+{
+  "id": "beekeeping",
+  "name": "Beekeeping",
+  "description": "Bees that stay at home.",
+  "icon": "book",
+  "studiedAt": "workshop",
+  "requires": ["basicTools"],
+  "cost": { "food": 50 },
+  "researchSeconds": 120,
+  "researchers": 2,
+  "effects": [{ "type": "production", "resource": "food", "percent": 10 }]
+}
+```
+
+- `researchers` are the free people that it occupies until it is finished.
+- What it allows is not here: each building says in its own `requires` which research it needs.
+- `effects` are changes in percent, and those of the same type add up. `production` is what the city makes and `storage` what
+  it can keep, both of a `resource`, or of all of them without it. `buildTime` is how long the next constructions take,
+  so -20 is a fifth less.
+- `icon` is the name of an icon of `web/src/ui/ResearchIcon.tsx`: `hammer`, `wheat`, `axe`, `saw`, `chest`, `tower` or
+  `book`. Without it, a research shows a scroll.
+- The server refuses to start if something can never be studied, for example because two of them need each other.
 
 A new building that makes a new resource only needs these files. First, the resource in `resources.json`:
 

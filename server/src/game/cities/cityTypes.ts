@@ -1,4 +1,5 @@
 import type { MapPlace } from '../map/mapTypes.ts';
+import type { ResearchType } from '../research/researchTypes.ts';
 
 /** How much there is of each resource, by its id. The ids are the ones of `rules/resources.json`. */
 export type Amounts = Record<string, number>;
@@ -44,8 +45,10 @@ export interface BuildingType {
   size: { x: number; y: number };
   /** Ids of the terrains where it can stand. */
   terrains: string[];
-  /** Real seconds that it takes to build. */
+  /** Real seconds that it takes to build, without the effects of research. */
   buildSeconds: number;
+  /** Ids of the research that the player has to finish before building it. */
+  requires: string[];
   /** What the city pays when it starts to build it. */
   cost: Amounts;
   /** What the city can keep thanks to it. */
@@ -93,6 +96,8 @@ export interface Building extends BuildingRequest {
   id: string;
   /** Until it is finished. It is 0 when it already is. */
   secondsLeft: number;
+  /** What its whole construction takes, or took. */
+  buildSeconds: number;
 }
 
 export interface City extends MapPlace {
@@ -105,12 +110,18 @@ export interface City extends MapPlace {
 /** The people and the resources of a city. Only its player can see them. */
 export interface CityEconomy {
   people: number;
-  /** The ones without work. */
+  /** The ones who neither work nor study. */
   freePeople: number;
   stock: StockItem[];
   /** The finished buildings where people can work. */
   workplaces: Workplace[];
-  /** Until the next building is finished, which changes the rest, or `null` if none is under construction. */
+  /** The finished buildings where something can be studied. */
+  studyPlaces: StudyPlace[];
+  /** Ids of the research that the player has finished. */
+  researched: string[];
+  /** What to multiply the `buildSeconds` of a type by, for what is built now. */
+  buildTimeFactor: number;
+  /** Until the next building or research is finished, which changes the rest, or `null` if there is none. */
   secondsToNextChange: number | null;
 }
 
@@ -132,8 +143,17 @@ export interface Workplace {
   perMinute: number;
 }
 
+export interface StudyPlace {
+  buildingId: string;
+  /** Id of its `BuildingType`, which says what can be studied there. */
+  buildingType: string;
+  /** What is being studied now. */
+  current: { research: string; secondsLeft: number } | null;
+}
+
 export interface CitiesSummary {
   buildingTypes: BuildingType[];
+  researchTypes: ResearchType[];
   resources: ResourceType[];
   gapRules: GapRules;
   /** Id of the type that every city has on its center. It cannot be demolished. */
@@ -161,4 +181,9 @@ export type CityProblem =
   | 'cannotWorkThere'
   | 'tooManyWorkers'
   | 'notEnoughPeople'
+  | 'researchMissing'
+  | 'cannotStudyThere'
+  | 'alreadyStudying'
+  | 'alreadyResearched'
+  | 'notStudying'
   | SpotProblem;

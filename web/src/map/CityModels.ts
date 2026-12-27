@@ -162,7 +162,7 @@ export class CityModels {
     this.material.dispose();
   }
 
-  private startConstruction(mesh: THREE.Mesh, building: Building, { size, buildSeconds }: BuildingType): void {
+  private startConstruction(mesh: THREE.Mesh, building: Building, { size }: BuildingType): void {
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     const height = mesh.geometry.boundingBox!.max.y;
     const scaffold = new THREE.Mesh(createScaffold(size.x, size.y, height), this.material);
@@ -177,7 +177,7 @@ export class CityModels {
     // Without a roof, the inside of the walls can be seen.
     material.side = THREE.DoubleSide;
     mesh.material = material;
-    const milliseconds = Math.max(1, buildSeconds * 1000);
+    const milliseconds = Math.max(1, building.buildSeconds * 1000);
     this.constructions.set(mesh, { building, scaffold, cut, material, height, milliseconds, step: -1 });
   }
 
