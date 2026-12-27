@@ -1,4 +1,5 @@
 import type { MapOverview, MapSummary } from '../api/mapApi.ts';
+import type { City } from '../api/cityApi.ts';
 import { FORESHORTENING, type View } from './MapCamera.ts';
 
 /** Empty pixels around the map, so its corners are not cut. */
@@ -12,6 +13,8 @@ export class Minimap {
   private readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
   private readonly map: MapSummary;
+  private readonly cities: City[];
+  private readonly playerId: string;
   private readonly image: HTMLCanvasElement;
   private readonly onPlaceSelect: (x: number, y: number) => void;
   private readonly abortController = new AbortController();
@@ -22,11 +25,15 @@ export class Minimap {
     canvas: HTMLCanvasElement,
     map: MapSummary,
     overview: MapOverview,
+    cities: City[],
+    playerId: string,
     onPlaceSelect: (x: number, y: number) => void,
   ) {
     this.canvas = canvas;
     this.context = canvas.getContext('2d')!;
     this.map = map;
+    this.cities = cities;
+    this.playerId = playerId;
     this.image = paintOverview(map, overview);
     this.onPlaceSelect = onPlaceSelect;
     const { signal } = this.abortController;
@@ -60,12 +67,29 @@ export class Minimap {
     context.drawImage(this.image, 0, 0, map.width, map.height);
 
     context.resetTransform();
+    this.drawCities();
     const center = this.mapToCanvas.transformPoint({ x, y });
     const frameWidth = width * scale;
     const frameHeight = depth * scale * FORESHORTENING;
     context.lineWidth = Math.max(1, 1.5 * window.devicePixelRatio);
     context.strokeStyle = '#fff';
     context.strokeRect(center.x - frameWidth / 2, center.y - frameHeight / 2, frameWidth, frameHeight);
+  }
+
+  private drawCities(): void {
+    const { context } = this;
+    const pixel = window.devicePixelRatio;
+    context.lineWidth = pixel;
+    context.strokeStyle = '#2b1c18';
+    for (const city of this.cities) {
+      const isMine = city.playerId === this.playerId;
+      const { x, y } = this.mapToCanvas.transformPoint({ x: city.x, y: city.y });
+      context.fillStyle = isMine ? '#ffc552' : '#e2574a';
+      context.beginPath();
+      context.arc(x, y, (isMine ? 4 : 3) * pixel, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+    }
   }
 
   dispose(): void {

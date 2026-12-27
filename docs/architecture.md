@@ -56,17 +56,20 @@ server/
     game/            Reglas y estado del juego
       map/
       players/       Quién es cada uno dentro del mundo
+      cities/        Dónde aparecen las ciudades, sus edificios, su gente y lo que producen
+      files/         Lee los JSON que preparan el juego
     users/           Cuentas, contraseñas y sesiones
     database/        Abre la base de datos
     commands/        Tareas de quien administra el server
   prisma/            Las tablas y sus cambios
   maps/              Un mapa por carpeta: map1, map2...
+  rules/             Los números del juego, en JSON
   test/
 ```
 
 | Carpeta | Qué hace | Qué no hace | Puede importar |
 |---|---|---|---|
-| `main.ts` | Lee los ajustes, carga el mapa, abre la base de datos y abre el server | Reglas ni respuestas a clientes | Todas |
+| `main.ts` | Lee los ajustes, carga el mapa y las reglas, abre la base de datos y abre el server | Reglas ni respuestas a clientes | Todas |
 | `config/` | Lee y comprueba las variables de entorno | Reglas del juego | Ninguna |
 | `connections/` | Recibe el pedido, comprueba su forma, llama a quien sabe y responde | Decidir reglas | `game/`, `users/`, `database/` |
 | `game/` | Decide qué pasa en el juego | Saber de HTTP, de contraseñas o de quién está conectado | `database/` |
@@ -106,6 +109,42 @@ La **cuenta** es quién eres: email y contraseña. El **jugador** es quién eres
 - **Hoy hay un jugador por cuenta**, porque hay un solo mundo. Si algún día hay varios, cambia la tabla `players` y no la cuenta.
 - **Las contraseñas y las sesiones se guardan como un resumen** que no se puede deshacer. Quien lea la base de datos no puede entrar con lo que ve.
 
+### Ciudades
+
+**En uso.**
+
+- **La ciudad se crea la primera vez que el jugador entra al juego**, con `PUT /api/cities/mine`. Repetirlo no cambia nada. Así también la reciben las cuentas que ya existían.
+- **Los lugares posibles los dice cada mapa**, en `starts.json`. `Cities.ts` elige uno libre al azar.
+- **Las ciudades se fundan de a una.** Un candado en la base de datos evita que dos jugadores reciban el mismo lugar.
+- **Se construye con `POST /api/cities/mine/buildings`.** `placement.ts` comprueba el terreno y las distancias. El mismo candado evita que dos pedidos a la vez ocupen el mismo lugar.
+- **Una construcción guarda cuándo termina.** Está "construyendo" hasta que pasa esa hora; nadie tiene que cambiarla después, y sigue aunque el server esté apagado. El server envía los segundos que faltan, porque el reloj del navegador puede estar mal.
+- **Demoler y cancelar una construcción son lo mismo:** `DELETE /api/cities/mine/buildings/:id` borra el edificio. El centro no se puede borrar.
+- **La vereda no se guarda ni pasa por el server.** Es solo dibujo: el web la calcula a partir de los edificios, en `web/src/map/paving.ts`.
+- **Una ciudad pertenece a un mapa.** Si el server cambia de mapa, cada jugador recibe otra ciudad, y las anteriores quedan guardadas.
+
+### Personas y producción
+
+**En uso.** Las reglas las aceptó Pablo; la forma de programarlas la eligió Claude.
+
+- **Nada se ejecuta cada minuto.** La ciudad guarda cuánto tenía y a qué hora. `production.ts` calcula lo que tiene ahora cuando alguien pregunta, y por eso se produce también con el juego cerrado o el server apagado.
+- **Antes de cambiar algo que afecta la producción se guarda lo producido hasta ese momento**, con `saveStock`. Hoy pasa al construir, al demoler y al asignar gente. Lo nuevo que la cambie tiene que hacer lo mismo.
+- **Un edificio en construcción no produce ni guarda.** El cálculo separa el tiempo de antes y de después de que se termina.
+- **Cada cambio bloquea la fila de su ciudad**, para que dos pedidos a la vez no gasten la misma madera ni usen a la misma persona.
+- **La gente no se guarda una por una.** Cada edificio guarda cuántos trabajan en él; los libres son el resto.
+- **Los recursos que existen son los de `rules/resources.json`**. Son otra lista que la de `maps/resources.json`, que dice qué hay en el mapa.
+- **Solo el dueño ve su economía.** Va en `GET /api/cities/mine/economy`, aparte de `GET /api/cities`, que ven todos.
+- **El web cuenta solo los segundos.** El server envía la cantidad, la producción y la capacidad, y el web suma. Vuelve a preguntar cuando se termina un edificio.
+
+### Los archivos de configuración
+
+Que las configuraciones estén en archivos fáciles de cambiar está **decidido**. Las carpetas están **en uso**.
+
+- **`maps/`** tiene lo que depende del mapa, como los lugares de inicio.
+- **`rules/`** tiene los números que valen para cualquier mapa, con un archivo por tema: `buildings.json`, `resources.json`, `cities.json`.
+- **Un edificio o un recurso nuevo no necesita código** (**decidido**). Su nombre, su modelo y lo que produce están en el JSON. El código no pregunta nunca por el id de un edificio: pregunta por sus propiedades. Solo hace falta programar un modelo o un icono que todavía no exista.
+- **Se leen al arrancar.** Si algo está mal, el server no arranca y dice el archivo y el dato.
+- **`game/files/` los lee** y comprueba la forma de cada dato. Qué significan lo sabe la carpeta de cada tema.
+
 ### La base de datos
 
 **En uso.**
@@ -120,10 +159,10 @@ La **cuenta** es quién eres: email y contraseña. El **jugador** es quién eres
 
 **Sugerencia.** Una carpeta por tema del juego, al lado de `map/`, con el nombre que usaría un jugador: `cities/`, `people/`, `research/`, `trade/`, `combat/`.
 
-- Ya existen `map/` y `players/`.
+- Ya existen `map/`, `players/` y `cities/`. `files/` no es un tema: ayuda a los demás.
 - La carpeta se crea cuando se programa ese tema, no antes.
 - Un tema puede usar a otro, pero no en círculo. Si `cities/` usa `map/`, `map/` no usa `cities/`.
-- Los números que ajustan el juego, como tiempos y costos, van en JSON y no dentro del código. Que todo sea configurable con JSON está **decidido**; en qué carpeta van esos archivos falta definirlo.
+- Los números que ajustan el juego, como tiempos y costos, van en `rules/` y no dentro del código. Que todo sea configurable con JSON está **decidido**.
 
 ## 3. El web
 
@@ -133,6 +172,7 @@ web/
     main.tsx         Arranca la página
     api/             Los pedidos al server
     ui/              Pantallas y menús, con React
+      hud/           La barra de opciones del juego y sus popups
     map/             El mapa 3D, con three.js
     assets/          Archivos descargados. CREDITS.md dice de dónde salen
   test/
@@ -147,6 +187,8 @@ web/
 Todo esto está **en uso**.
 
 - **`ui/` y `map/` se hablan por un solo lugar.** `App.tsx` espera a que estén listos el relieve y las pinceladas; después, `MapView.tsx` crea `MapScene` y le pasa funciones para enterarse de lo que ocurre, como `onConnectionChange`. Lo nuevo que el mapa tenga que avisar a los menús va por el mismo camino.
+- **Cada opción del juego es un botón del HUD.** Para sumar una, como investigación o comercio, se escribe su popup en `ui/hud/` y se agrega a `hudOptions.tsx`. Solo entran las que ya funcionan (**decidido**).
+- **Algunas reglas se repiten en el web para responder al instante.** `placementRules.ts` pinta el edificio en verde o en rojo mientras se mueve. Si cambia la regla en `game/cities/placement.ts` o en `production.ts`, se cambia ahí también. El server siempre la comprueba de nuevo.
 - **Todo pedido del juego usa `requestAsPlayer`, de `api/http.ts`.** Si la sesión terminó, avisa a `App.tsx` y vuelve la pantalla para entrar.
 - **El server dice qué salió mal con un código, como `nameTaken`, y `ui/` pone el texto.**
 - **Los tipos de los datos se escriben una vez, en el server.** `api/` los importa y los reparte al resto del web. Si el server cambia un dato, `npm run typecheck` señala qué se rompió en el web. Del server se importan solo tipos, nunca código que se ejecute.
@@ -164,7 +206,7 @@ Todo esto está **en uso**.
 - **Comentarios:** explican el porqué o una unidad de medida, no repiten lo que dice el código.
 - **Errores de quien prepara el juego**, como un mapa mal pintado: el server no arranca y dice el archivo y el píxel.
 - **Errores de un cliente**, como pedir algo que no existe: el server responde con el código HTTP que corresponde y sigue funcionando.
-- **Tests:** van en `test/`, con el nombre de lo que prueban (`mapLoader.test.ts`). Toda regla nueva de `game/` lleva el suyo (**sugerencia**). Los que usan la base de datos van contra un PostgreSQL de verdad, en una base aparte que se vacía sola. Hoy la usa un solo archivo, `sessionRoutes.test.ts`; si otro la necesita, hay que evitar que corran a la vez.
+- **Tests:** van en `test/`, con el nombre de lo que prueban (`mapLoader.test.ts`). Toda regla nueva de `game/` lleva el suyo (**sugerencia**). Los que usan la base de datos van contra un PostgreSQL de verdad, en una base aparte que se vacía sola. Cada archivo de test que la necesita usa la suya, porque corren a la vez: `openTestDatabase('cities')`.
 
 ## 5. Pasos para agregar algo
 
@@ -186,7 +228,7 @@ No frena nada de lo que ya funciona. Cada punto se decide cuando haga falta y se
 | Tema | Cuándo hará falta |
 |---|---|
 | Cómo avisa el server al web sin que este pregunte, por ejemplo de un ataque. Iría en `connections/`, al lado de `http/` | Al programar lo primero que cambie solo en pantalla |
-| Cómo avanza el tiempo del juego | Al programar construcciones o viajes |
+| Cómo avanza el tiempo en lo que ocurre a una hora, como la llegada de un viaje | Al programar lo primero de eso |
 | Confirmar el email y recuperar la contraseña por correo. Hace falta un servicio de envío | Antes de publicar el juego |
 | Dónde se publica, con HTTPS y copias de la base de datos | Antes de publicar el juego |
-| En qué carpeta van los JSON con las reglas de una partida | Al programar la primera regla con números |
+| Cómo se entera el web de una ciudad o un edificio nuevo de otro jugador sin recargar la página | Al resolver cómo avisa el server |

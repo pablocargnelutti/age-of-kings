@@ -1,21 +1,22 @@
 import path from 'node:path';
 import { GameMap } from './GameMap.ts';
 import { decodeColors, decodeElevation, readLayerImage, type LayerImage } from './layerImage.ts';
-import { MapError } from './MapError.ts';
-import { readMapDefinition, readPassabilities, readResources, readTerrains } from './mapFiles.ts';
+import { GameFileError } from '../files/GameFileError.ts';
+import { readMapDefinition, readPassabilities, readResources, readStarts, readTerrains } from './mapFiles.ts';
 import type { Passability, Terrain } from './mapTypes.ts';
 import { PixelProblems } from './PixelProblems.ts';
 
 /**
- * Builds a map from its folder. Throws a `MapError` that names the file, and the
+ * Builds a map from its folder. Throws a `GameFileError` that names the file, and the
  * pixel when there is one, if anything in the folder is wrong.
  */
 export async function loadMap(mapsDirectory: string, mapId: string): Promise<GameMap> {
   const mapDirectory = path.join(mapsDirectory, mapId);
-  const [definition, passabilities, resources] = await Promise.all([
+  const [definition, passabilities, resources, starts] = await Promise.all([
     readMapDefinition(path.join(mapDirectory, 'map.json')),
     readPassabilities(path.join(mapsDirectory, 'passability.json')),
     readResources(path.join(mapsDirectory, 'resources.json')),
+    readStarts(path.join(mapDirectory, 'starts.json')),
   ]);
   const terrains = await readTerrains(path.join(mapsDirectory, 'terrains.json'), passabilities);
 
@@ -40,7 +41,7 @@ export async function loadMap(mapsDirectory: string, mapId: string): Promise<Gam
     elevationLayer = Float32Array.from(terrainLayer, (index) => terrains[index]!.elevation);
   }
 
-  return new GameMap({
+  const map = new GameMap({
     id: mapId,
     name: definition.name,
     width: terrainImage.width,
@@ -52,12 +53,19 @@ export async function loadMap(mapsDirectory: string, mapId: string): Promise<Gam
     passabilityLayer,
     resourceLayer,
     elevationLayer,
+    starts,
   });
+  for (const { x, y } of starts) {
+    if (!map.getTile(x, y)) {
+      throw new GameFileError(`${path.join(mapDirectory, 'starts.json')}: (${x}, ${y}) is outside the map`);
+    }
+  }
+  return map;
 }
 
 function assertSameSize(image: LayerImage, reference: LayerImage): void {
   if (image.width === reference.width && image.height === reference.height) return;
-  throw new MapError(
+  throw new GameFileError(
     `${image.file}: is ${image.width} x ${image.height} pixels, but ` +
       `${path.basename(reference.file)} is ${reference.width} x ${reference.height}`,
   );

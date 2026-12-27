@@ -46,7 +46,13 @@ Then open http://localhost:5173 and create an account. Controls of the map:
 
 - Drag to move it, and use the wheel or two fingers to zoom.
 - Turn it a quarter with the two round arrows, or with the keys Q and E.
-- Tap a tile to see what it is. Tiles that nobody can cross do not answer.
+- Tap a tile or a building to see what it is. Tiles that nobody can cross do not answer.
+- Go back to your city with the house, or with the key H.
+- Open the buildings with their button at the bottom, or with the key B. Choose one, move it over the map and click to build it.
+  On a touch screen, tap the place and then ✓. Turn it with ⟳ or with the key R, and cancel with × or with Escape.
+- Put people to work in a farm or a lumber camp with − and +, in the panel that opens when you tap it. The bar at the top
+  says what your city has, what it makes per minute and how many people are free.
+- Demolish a building of yours, or cancel its construction, from the panel that opens when you tap it.
 - Tap the minimap to go to that place. Its white frame is what the screen shows.
 
 The server listens on http://127.0.0.1:3000 and plays `map1`. Set `MAP_ID`, `HOST` or `PORT` to change that,
@@ -58,14 +64,20 @@ for example `MAP_ID=map2 npm run dev`. Settings can also be written in `server/.
 | `POST /api/session` | Signs in |
 | `GET /api/session` | The player who is signed in, or `null` |
 | `DELETE /api/session` | Signs out |
+| `PUT /api/cities/mine` | Gives the player their city the first time. After that, it changes nothing |
+| `POST /api/cities/mine/buildings` | Starts a building: `{ "type": "house", "x": 140, "y": 88, "turn": 0 }`. Answers with it, or with the problem |
+| `DELETE /api/cities/mine/buildings/:buildingId` | Demolishes a building, or cancels its construction. The center of the city stays |
+| `GET /api/cities/mine/economy` | People, food, wood and workplaces of the city of the player. Nobody else can see them |
+| `PUT /api/cities/mine/buildings/:buildingId/workers` | Changes how many people work in a building: `{ "workers": 3 }`. Answers with the new economy, or with the problem |
+| `GET /api/cities` | The types of buildings, and every city with its owner and its buildings |
 | `GET /api/map` | Name, size, terrains, passabilities and resources of the map |
 | `GET /api/map/overview` | Terrain and passability of the whole map, reduced to 256 tiles per side at most |
 | `GET /api/map/chunks/:chunkX/:chunkY` | Terrain, passability, resources and elevation of 50 x 50 tiles |
 
-The requests about the map answer 401 to whoever is not signed in.
+The requests about the map and the cities answer 401 to whoever is not signed in.
 
 In both folders, `npm test` runs the tests and `npm run typecheck` checks the types. The tests of the server need
-PostgreSQL running, and use their own database, `age_of_kings_test`.
+PostgreSQL running, and use their own databases, whose names start with `age_of_kings_test_`.
 
 ## Accounts and database
 
@@ -90,11 +102,14 @@ server/
     game/          Rules and state of the game. Knows nothing about connections
       map/
       players/     Who each person is inside the world
+      cities/      Where cities appear, their buildings, their people and what they make
+      files/       Reads the JSON files that prepare the game
     users/         Accounts, passwords and sessions
     database/      Opens the database
     commands/      Tasks for whoever runs the server
   prisma/          Tables of the database and their changes
   maps/            One folder per map
+  rules/           Numbers of the game, in JSON
   test/
 ```
 
@@ -125,10 +140,14 @@ Files that decide how the map looks, in `web/src/map/`:
 | `MountainRelief.ts` | The relief of real mountains, carved in big planes |
 | `brushTextures.ts` | Brush strokes that give everything its painted look |
 | `groundMaterial.ts` | Colors of the ground, and where there is grass, bare earth, rock, snow or sand |
+| `paving.ts` | Where the stone path of a city goes. `groundMaterial.ts` draws its stones |
 | `Water.ts` | Colors of the water, its net of light and its foam |
 | `Sun.ts` | Sunlight and shadows |
 | `resourceMeshes.ts` | Where trees and rocks go, and their material |
 | `natureModels.ts` | Shape and colors of trees and rocks |
+| `buildingModels.ts` | Shape and colors of each building, and the scaffold around it while it is built |
+| `buildingParts.ts` | What buildings share: roofs, windows, doors and colors |
+| `CityModels.ts` | Where buildings go, and how they rise during the construction |
 
 The ground follows `passability.png`, so what players see is what they can cross. At the center of each tile:
 
@@ -149,6 +168,7 @@ Each folder in `server/maps/` is a complete map. One pixel is one tile, and ever
 | `terrain.png` | Kind of ground, with the colors of `maps/terrains.json` |
 | `passability.png` | Who can cross each tile, with the colors of `maps/passability.json` |
 | `resources.png` | What can be gathered, with the colors of `maps/resources.json` |
+| `starts.json` | Tiles where the city of a new player can appear |
 | `elevation.png` | Optional. Grayscale: black is the lowest point and white the highest |
 
 Colors of `passability.png`:
@@ -167,3 +187,61 @@ does not match, and says which one.
 Without `elevation.png`, each tile uses the elevation of its terrain. Colors are shared by all maps, so a color
 always means the same thing. Save images as PNG and paint without soft edges: the server refuses to start
 if a color is not on the list, and says which pixel has it.
+
+`starts.json` is a list like `[{ "x": 137, "y": 88 }]`. Each entry is the tile of the center of a city, counted from the
+top left corner of the image. The first building has to fit around it: the server refuses to start if it does not,
+and says which tile is wrong. A map holds as many players as starts it has, as long as they are far enough from each other.
+
+## Rules
+
+The numbers of the game are in `server/rules/`. Change them and restart the server.
+
+| File | Contents |
+|---|---|
+| `buildings.json` | Types of buildings: `name` for the players, `model`, size in tiles, terrains where they can stand, `buildSeconds` in real time, and whether players can build them (`buildable`). Optional: `cost`, `storage`, `work` and `maxDistanceFromCenter` |
+| `resources.json` | What cities keep: `name` for the players, `startingAmount` of a new city and, optionally, `icon` |
+| `cities.json` | `firstBuilding` and `people`, which every city has from the beginning, and `minDistanceBetweenCities`, in tiles between centers. `minGapBetweenBuildings` and `maxGapBetweenBuildings`, in free tiles between edges |
+
+- A player gets their city the first time they enter the game, in one of the free starts, by chance. A start is
+  free if every city is at least `minDistanceBetweenCities` away and nobody has built there. If none is free, the player can only look around.
+- Changes do not move the cities that already exist, nor the end of a construction that has already started.
+- A building needs `minGapBetweenBuildings` free tiles to any other, and `maxGapBetweenBuildings` at most to one of the same city.
+- `cost` is what the city pays when it starts to build, and `storage` is what it can keep once the building is finished.
+  Their resources are the ones of `resources.json`.
+- `work` says what people do in a building. It makes `perMinuteWithOneWorker` × workers ^ `workerExponent` per minute:
+  with 3 and 0.85, one person makes 3, four make 9.7 and eight make 17.6. With an exponent of 1, all of them add the same.
+- `gathers`, inside `work`, is for buildings that need a resource of the map: one tile of it for each worker, at `reach`
+  free tiles at most, on the terrains where the building can stand. For now, what is gathered does not run out.
+- A building with `maxDistanceFromCenter` can stand away from the others, at that many tiles from the center of the city.
+  The city does not grow from it.
+- After changing these numbers, what a city makes is calculated with the new ones since the last time that the player built,
+  demolished or moved workers.
+- `model` is the name of a 3D model of `web/src/map/buildingModels.ts`: `townCenter`, `house`, `workshop`, `farm`,
+  `lumberCamp` or `watchtower`. Several buildings can share one. A building whose model does not exist cannot be chosen,
+  and the list of buildings and the tests of the web client say so.
+- `icon` is the name of an icon of `web/src/ui/ResourceIcon.tsx`: `wheat` or `log`. Without it, a resource shows a sack.
+
+A new building that makes a new resource only needs these files. First, the resource in `resources.json`:
+
+```json
+{ "id": "honey", "name": "Honey", "startingAmount": 0 }
+```
+
+And then the building in `buildings.json`:
+
+```json
+{
+  "id": "apiary",
+  "name": "Apiary",
+  "model": "workshop",
+  "buildable": true,
+  "size": { "x": 3, "y": 3 },
+  "terrains": ["valley"],
+  "buildSeconds": 60,
+  "cost": { "wood": 10 },
+  "storage": { "honey": 50 },
+  "work": { "produces": "honey", "maxWorkers": 4, "perMinuteWithOneWorker": 5, "workerExponent": 1 }
+}
+```
+
+The `id` is what the database saves, so changing it takes away the buildings that already exist. The `name` can change at any time.

@@ -4,28 +4,32 @@ import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { createHttpServer } from '../src/connections/http/httpServer.ts';
 import { MAX_ATTEMPTS_PER_MINUTE } from '../src/connections/http/sessionRoutes.ts';
 import type { PrismaClient } from '../src/database/database.ts';
+import type { Cities } from '../src/game/cities/Cities.ts';
 import type { GameMap } from '../src/game/map/GameMap.ts';
 import { loadMap } from '../src/game/map/mapLoader.ts';
 import { changePassword } from '../src/users/accounts.ts';
 import { resumeSession, SESSION_LENGTH, startSession } from '../src/users/sessions.ts';
-import { openTestDatabase } from './testDatabase.ts';
+import { loadCities } from './loadCities.ts';
+import { clearDatabase, openTestDatabase } from './testDatabase.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const ana = { email: 'ana@example.com', password: 'a long password', playerName: 'Ana' };
 
 let map: GameMap;
+let cities: Cities;
 let database: PrismaClient;
 let server: ReturnType<typeof createHttpServer>;
 
 before(async () => {
   map = await loadMap(path.join(import.meta.dirname, '../maps'), 'map1');
-  database = await openTestDatabase();
+  cities = await loadCities(map);
+  database = await openTestDatabase('sessions');
 });
 
 beforeEach(async () => {
-  await database.$executeRaw`TRUNCATE accounts, sessions, players`;
+  await clearDatabase(database);
   // A new server also forgets the attempts of the previous test.
-  server = createHttpServer({ map, database, secureCookies: false });
+  server = createHttpServer({ map, cities, database, secureCookies: false });
 });
 
 afterEach(() => server.close());
@@ -60,7 +64,7 @@ test('whoever signs up is signed in and can see the map', async () => {
 });
 
 test('nobody sees the map without a session', async () => {
-  for (const url of ['/api/map', '/api/map/overview', '/api/map/chunks/0/0']) {
+  for (const url of ['/api/map', '/api/map/overview', '/api/map/chunks/0/0', '/api/cities']) {
     assert.equal((await get(url)).statusCode, 401);
     assert.equal((await get(url, 'made-up')).statusCode, 401);
   }

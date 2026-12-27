@@ -11,7 +11,7 @@
     "start": "node src/main.ts",
     "predev": "npm run migrate",
     "dev": "node --watch src/main.ts",
-    "migrate": "prisma migrate deploy",
+    "migrate": "prisma migrate deploy && prisma generate",
     "new-migration": "prisma migrate dev",
     "set-password": "node src/commands/setPassword.ts",
     "test": "node --test \"test/**/*.test.ts\"",

@@ -5,6 +5,8 @@ export interface Config {
   host: string;
   port: number;
   mapsDirectory: string;
+  /** Folder of the JSON files with the numbers of the game. */
+  rulesDirectory: string;
   /** Name of the folder inside `mapsDirectory` that holds the map to play. */
   mapId: string;
   databaseUrl: string;
@@ -30,6 +32,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = readEnvironment()): Config {
     host: env.HOST ?? '127.0.0.1',
     port,
     mapsDirectory: path.resolve(import.meta.dirname, '../../maps'),
+    rulesDirectory: path.resolve(import.meta.dirname, '../../rules'),
     mapId: env.MAP_ID ?? 'map1',
     databaseUrl: env.DATABASE_URL ?? DEVELOPMENT_DATABASE_URL,
     secureCookies: inProduction,
