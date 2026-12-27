@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CitiesSummary } from '../api/cityApi.ts';
+import { build, type CitiesSummary, type CityProblem, getCityProblem } from '../api/cityApi.ts';
 import type { MapOverview, MapSummary } from '../api/mapApi.ts';
+import type { Placement } from '../map/BuildingPlacer.ts';
 import type { MapAssets } from '../map/mapAssets.ts';
 import { MapScene, type Selection } from '../map/MapScene.ts';
 import { BuildingPanel } from './BuildingPanel.tsx';
+import { Hud } from './hud/Hud.tsx';
+import { PlacementBar } from './PlacementBar.tsx';
 import { TilePanel } from './TilePanel.tsx';
 
 export interface MapViewProps {
@@ -22,7 +25,27 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
   const [connected, setConnected] = useState(true);
   const [unsupported, setUnsupported] = useState(false);
   const [selection, setSelection] = useState<Selection>();
+  const [placement, setPlacement] = useState<Placement>();
+  const [buildProblem, setBuildProblem] = useState<CityProblem | 'noAnswer'>();
+  /** While the server answers, another click does not build again. */
+  const isBuilding = useRef(false);
   const hasCity = world.cities.some((city) => city.playerId === playerId);
+
+  const confirmPlacement = async (confirmed: Placement) => {
+    if (isBuilding.current) return;
+    isBuilding.current = true;
+    try {
+      const building = await build(confirmed);
+      const placed = scene.current?.addBuilding(building);
+      scene.current?.stopPlacing();
+      setSelection(placed && { building: placed });
+    } catch (error) {
+      console.error(error);
+      setBuildProblem(getCityProblem(error) ?? 'noAnswer');
+    } finally {
+      isBuilding.current = false;
+    }
+  };
 
   useEffect(() => {
     try {
@@ -36,6 +59,11 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
         assets,
         onConnectionChange: setConnected,
         onSelect: setSelection,
+        onPlacementChange: (changed) => {
+          setPlacement(changed);
+          setBuildProblem(undefined);
+        },
+        onPlacementConfirm: (confirmed) => void confirmPlacement(confirmed),
       });
       scene.current = newScene;
       return () => {
@@ -50,10 +78,14 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
+      // An open popup has its own keys.
+      if (document.querySelector('dialog[open]')) return;
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.code === 'KeyQ') scene.current?.turn(1);
       if (event.code === 'KeyE') scene.current?.turn(-1);
       if (event.code === 'KeyH') scene.current?.goToOwnCity();
+      if (event.code === 'KeyR') scene.current?.turnPlacement();
+      if (event.code === 'Escape') scene.current?.stopPlacing();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
@@ -68,6 +100,11 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
     scene.current?.clearSelection();
   };
 
+  const startPlacing = (typeId: string) => {
+    setSelection(undefined);
+    scene.current?.startPlacing(typeId);
+  };
+
   return (
     <main>
       <div ref={container} className="map" />
@@ -77,7 +114,24 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
         {!hasCity && <p>This world is full, so you have no city yet. You can look around.</p>}
       </div>
       {selection && 'tile' in selection && <TilePanel tile={selection.tile} onClose={closeSelection} />}
-      {selection && 'building' in selection && <BuildingPanel {...selection.building} onClose={closeSelection} />}
+      {selection && 'building' in selection && (
+        <BuildingPanel
+          key={selection.building.building.id}
+          {...selection.building}
+          buildingTypes={world.buildingTypes}
+          onClose={closeSelection}
+        />
+      )}
+      {placement && (
+        <PlacementBar
+          placement={placement}
+          problem={buildProblem ?? placement.problem}
+          onTurn={() => scene.current?.turnPlacement()}
+          onConfirm={() => void confirmPlacement(placement)}
+          onCancel={() => scene.current?.stopPlacing()}
+        />
+      )}
+      {hasCity && !placement && <Hud game={{ world, assets, startPlacing }} />}
       <div className="navigation">
         <button type="button" title="Turn (Q)" aria-label="Turn clockwise" onClick={() => scene.current?.turn(1)}>
           ↻

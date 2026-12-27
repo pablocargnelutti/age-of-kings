@@ -1,5 +1,5 @@
 import { GameFileError } from '../files/GameFileError.ts';
-import { asList, asObject, asString, asWholeNumber, readJson } from '../files/jsonFile.ts';
+import { asBoolean, asList, asObject, asString, asWholeNumber, readJson } from '../files/jsonFile.ts';
 import type { BuildingType, CityRules } from './cityTypes.ts';
 
 export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
@@ -10,11 +10,13 @@ export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
     const terrains = asList(entry.terrains, `${file}: "terrains" of "${id}"`);
     return {
       id,
+      buildable: asBoolean(entry.buildable, `${file}: "buildable" of "${id}"`),
       size: {
         x: asWholeNumber(size.x, `${file}: "size.x" of "${id}"`, 1),
         y: asWholeNumber(size.y, `${file}: "size.y" of "${id}"`, 1),
       },
       terrains: terrains.map((terrain) => asString(terrain, `${file}: "terrains" of "${id}"`)),
+      buildSeconds: asWholeNumber(entry.buildSeconds, `${file}: "buildSeconds" of "${id}"`),
     };
   });
   types.forEach(({ id }, index) => {
@@ -28,8 +30,16 @@ export async function readCityRules(file: string, buildingTypes: BuildingType[])
   const id = asString(rules.firstBuilding, `${file}: "firstBuilding"`);
   const firstBuilding = buildingTypes.find((type) => type.id === id);
   if (!firstBuilding) throw new GameFileError(`${file}: "firstBuilding" has the unknown building "${id}"`);
+  const minGapBetweenBuildings = asWholeNumber(rules.minGapBetweenBuildings, `${file}: "minGapBetweenBuildings"`);
   return {
     firstBuilding,
     minDistanceBetweenCities: asWholeNumber(rules.minDistanceBetweenCities, `${file}: "minDistanceBetweenCities"`, 1),
+    minGapBetweenBuildings,
+    // With a smaller number, no place would be good.
+    maxGapBetweenBuildings: asWholeNumber(
+      rules.maxGapBetweenBuildings,
+      `${file}: "maxGapBetweenBuildings"`,
+      minGapBetweenBuildings,
+    ),
   };
 }

@@ -1,21 +1,57 @@
 import type { GameMap } from '../map/GameMap.ts';
 import type { MapPlace } from '../map/mapTypes.ts';
-import type { BuildingType } from './cityTypes.ts';
+import type { BuildingSpot, BuildingType, GapRules, SpotProblem } from './cityTypes.ts';
 
-/** Where the corner of a building goes so that a tile is in its middle. */
-export function placeAround({ x, y }: MapPlace, { size }: BuildingType): MapPlace {
-  return { x: x - Math.floor(size.x / 2), y: y - Math.floor(size.y / 2) };
+/** The tiles that a building covers. */
+export interface Footprint extends MapPlace {
+  width: number;
+  height: number;
 }
 
-/** Why the ground does not admit a building with its corner on a tile, or `undefined` if it does. */
-export function findGroundProblem(map: GameMap, type: BuildingType, corner: MapPlace): string | undefined {
-  for (let y = corner.y; y < corner.y + type.size.y; y++) {
-    for (let x = corner.x; x < corner.x + type.size.x; x++) {
+/** Where a building goes so that a tile is in its middle. */
+export function placeAround({ x, y }: MapPlace, { size }: BuildingType): BuildingSpot {
+  return { x: x - Math.floor(size.x / 2), y: y - Math.floor(size.y / 2), turn: 0 };
+}
+
+export function getFootprint({ size }: BuildingType, { x, y, turn }: BuildingSpot): Footprint {
+  const isSideways = turn % 2 === 1;
+  return { x, y, width: isSideways ? size.y : size.x, height: isSideways ? size.x : size.y };
+}
+
+/** Free tiles between the edges of two buildings, also diagonally. It is negative if they overlap. */
+export function measureGap(a: Footprint, b: Footprint): number {
+  const across = Math.max(b.x - (a.x + a.width), a.x - (b.x + b.width));
+  const down = Math.max(b.y - (a.y + a.height), a.y - (b.y + b.height));
+  return Math.max(across, down);
+}
+
+/** Why the ground does not admit a building, and the first tile to blame, or `undefined` if it does. */
+export function findGroundProblem(
+  map: GameMap,
+  type: BuildingType,
+  spot: BuildingSpot,
+): { problem: SpotProblem; tile: MapPlace } | undefined {
+  const { x: left, y: top, width, height } = getFootprint(type, spot);
+  for (let y = top; y < top + height; y++) {
+    for (let x = left; x < left + width; x++) {
       const tile = map.getTile(x, y);
-      if (!tile) return `the tile (${x}, ${y}) is outside the map`;
-      if (!type.terrains.includes(tile.terrain.id)) return `the tile (${x}, ${y}) is "${tile.terrain.id}"`;
-      if (tile.resource.id !== 'none') return `the tile (${x}, ${y}) has "${tile.resource.id}"`;
+      if (!tile) return { problem: 'outsideMap', tile: { x, y } };
+      if (!type.terrains.includes(tile.terrain.id)) return { problem: 'wrongTerrain', tile: { x, y } };
+      if (tile.resource.id !== 'none') return { problem: 'resourceInTheWay', tile: { x, y } };
     }
   }
   return undefined;
+}
+
+/** Whether a building is too close to any other, or too far from the ones of its own city. */
+export function findGapProblem(
+  rules: GapRules,
+  building: Footprint,
+  ownBuildings: Footprint[],
+  otherBuildings: Footprint[],
+): SpotProblem | undefined {
+  const isTooClose = (other: Footprint) => measureGap(building, other) < rules.minGapBetweenBuildings;
+  if (ownBuildings.some(isTooClose) || otherBuildings.some(isTooClose)) return 'tooClose';
+  const isNear = ownBuildings.some((own) => measureGap(building, own) <= rules.maxGapBetweenBuildings);
+  return isNear ? undefined : 'tooFar';
 }

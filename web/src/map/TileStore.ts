@@ -36,6 +36,12 @@ export class TileStore {
     return x >= 0 && y >= 0 && x < this.map.width && y < this.map.height;
   }
 
+  /** Whether a tile inside the map has been received. */
+  isLoaded(x: number, y: number): boolean {
+    const { chunkSize } = this.map;
+    return this.get(Math.floor(x / chunkSize), Math.floor(y / chunkSize)) !== undefined;
+  }
+
   terrainAt(x: number, y: number): number {
     const { chunk, index } = this.locate(x, y);
     return chunk.terrain[index]!;

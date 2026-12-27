@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CitiesSummary } from '../api/cityApi.ts';
+import type { Building, CitiesSummary } from '../api/cityApi.ts';
 import {
   fetchChunk,
   type MapOverview,
@@ -7,6 +7,7 @@ import {
   type Passability,
   type Terrain,
 } from '../api/mapApi.ts';
+import { BuildingPlacer, type Placement } from './BuildingPlacer.ts';
 import { CityLabels } from './CityLabels.ts';
 import { CityModels, type PlacedBuilding } from './CityModels.ts';
 import { FrameCounter } from './FrameCounter.ts';
@@ -64,6 +65,10 @@ export interface MapSceneOptions {
   onConnectionChange: (connected: boolean) => void;
   /** Called when the player taps a building, or a tile that can be crossed. The other tiles do not answer. */
   onSelect: (selection: Selection) => void;
+  /** Called when the building that the player is placing moves, and with `undefined` when there is no longer one. */
+  onPlacementChange: (placement: Placement | undefined) => void;
+  /** Called when the player clicks with the mouse on a good place for the building. */
+  onPlacementConfirm: (placement: Placement) => void;
 }
 
 /**
@@ -82,6 +87,7 @@ export class MapScene {
   private readonly resourceModels: ResourceModels;
   private readonly cityModels: CityModels;
   private readonly cityLabels: CityLabels;
+  private readonly placer: BuildingPlacer;
   private readonly sun = new Sun();
   private readonly water: Water;
   private readonly drawnChunks = new Map<string, DrawnChunk>();
@@ -95,6 +101,8 @@ export class MapScene {
   /** The camera moved, or a chunk arrived from the server. */
   private viewChanged = true;
   private markerChanged = false;
+  /** Where the mouse is, in pixels, if it moved since the last frame while a building is being placed. */
+  private mouse: { x: number; y: number } | undefined;
   /** The ground changed and the shadows do not show it yet. */
   private shadowsAreOld = true;
   private lastShadows = 0;
@@ -109,6 +117,7 @@ export class MapScene {
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.localClippingEnabled = true;
     container.append(this.renderer.domElement);
 
     this.store = new TileStore(map);
@@ -116,16 +125,23 @@ export class MapScene {
     this.resourceModels = new ResourceModels(this.store, assets);
     this.cityModels = new CityModels(world, assets);
     this.cityLabels = new CityLabels(container, world.cities, playerId);
+    this.placer = new BuildingPlacer(this.store, world, playerId, this.cityModels, assets);
     const start = this.ownCity() ?? { x: map.width / 2, y: map.height / 2 };
     this.mapCamera = new MapCamera(map, this.renderer.domElement, start, () => this.handleViewChange());
     this.minimap = new Minimap(options.minimap, map, overview, world.cities, playerId, (x, y) =>
       this.mapCamera.moveTo(x, y),
     );
-    this.tapListener = new TapListener(this.renderer.domElement, (x, y) => this.selectAt(x, y));
+    this.tapListener = new TapListener(this.renderer.domElement, (x, y, isMouse) => {
+      if (this.placer.placement) this.placeAt(x, y, isMouse);
+      else this.selectAt(x, y);
+    });
+    this.renderer.domElement.addEventListener('pointermove', (event) => this.handlePointerMove(event), {
+      signal: this.abortController.signal,
+    });
 
     this.water = new Water(map);
     this.scene.add(new THREE.HemisphereLight('#b4c6ff', '#b89a86', 2.1));
-    this.scene.add(this.sun.light, this.sun.light.target, this.water.openSea, this.tileMarker.mesh);
+    this.scene.add(this.sun.light, this.sun.light.target, this.water.openSea, this.tileMarker.mesh, this.placer.group);
 
     if (FrameCounter.isWanted()) this.frameCounter = new FrameCounter(container);
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -146,6 +162,7 @@ export class MapScene {
     for (const key of [...this.drawnChunks.keys()]) this.removeChunk(key);
     this.groundCalculator.dispose();
     this.resourceModels.dispose();
+    this.placer.dispose();
     this.cityModels.dispose();
     this.cityLabels.dispose();
     this.water.dispose();
@@ -171,9 +188,51 @@ export class MapScene {
     this.markerChanged = true;
   }
 
+  /** Shows a building that the player can move over the map. */
+  startPlacing(typeId: string): void {
+    this.clearSelection();
+    const { x, y } = this.mapCamera.view();
+    this.placer.start(typeId, x, y, this.heightAt);
+    this.handlePlacementChange();
+  }
+
+  /** Turns the building that is being placed. */
+  turnPlacement(): void {
+    this.placer.turn(this.heightAt);
+    this.handlePlacementChange();
+  }
+
+  stopPlacing(): void {
+    this.placer.stop();
+    this.mouse = undefined;
+    this.handlePlacementChange();
+  }
+
+  /** Draws a new building in the city of the player. */
+  addBuilding(building: Building): PlacedBuilding | undefined {
+    const city = this.ownCity();
+    const center = this.cityModels.centerOf(building);
+    if (!city || !center) return undefined;
+    const placed = { building, city };
+    this.cityModels.add(placed);
+
+    const { chunkSize } = this.store.map;
+    const chunkX = Math.floor(center.x / chunkSize);
+    const chunkY = Math.floor(center.y / chunkSize);
+    const drawn = this.drawnChunks.get(chunkKey(chunkX, chunkY));
+    const mesh = drawn && this.cityModels.createMesh(placed, this.store.get(chunkX, chunkY)!, drawn.shape);
+    if (mesh) {
+      drawn.buildings.push(mesh);
+      this.scene.add(mesh);
+      this.shadowsAreOld = true;
+    }
+    return placed;
+  }
+
   /** Draws a frame only if something changed since the last one. */
   private update(seconds: number): void {
     this.mapCamera.update(seconds);
+    this.followMouse();
     const { viewChanged, markerChanged } = this;
     this.markerChanged = false;
     if (viewChanged) {
@@ -184,8 +243,13 @@ export class MapScene {
     const groundChanged = this.drawNextChunk();
     if (viewChanged || groundChanged) {
       this.waterInView = this.isWaterInView();
-      this.cityLabels.update(this.mapCamera, (x, y) => this.heightAt(x, y));
+      this.cityLabels.update(this.mapCamera, this.heightAt);
     }
+    if (groundChanged && this.placer.placement) {
+      this.placer.refresh(this.heightAt);
+      this.handlePlacementChange();
+    }
+    if (this.cityModels.update()) this.shadowsAreOld = true;
 
     const shadowsChanged = this.updateShadows(seconds);
     const waterMoves = this.waterInView && seconds - this.lastFrame > CALM_FRAME_TIME * 0.9;
@@ -224,11 +288,43 @@ export class MapScene {
     this.viewChanged = true;
   }
 
+  private handlePlacementChange(): void {
+    this.markerChanged = true;
+    this.options.onPlacementChange(this.placer.placement);
+  }
+
+  private handlePointerMove({ pointerType, clientX, clientY }: PointerEvent): void {
+    // A finger that moves is dragging the map.
+    if (pointerType !== 'mouse' || !this.placer.placement) return;
+    const { left, top } = this.renderer.domElement.getBoundingClientRect();
+    this.mouse = { x: clientX - left, y: clientY - top };
+  }
+
+  /** Takes the building to the mouse, once per frame at most. */
+  private followMouse(): void {
+    if (!this.mouse) return;
+    const { x, y } = this.mouse;
+    this.mouse = undefined;
+    this.placeAt(x, y, false);
+  }
+
+  private placeAt(screenX: number, screenY: number, confirm: boolean): void {
+    const before = this.placer.placement;
+    const point = this.findGroundAt(this.mapCamera.rayThrough(screenX, screenY));
+    if (!before || !point) return;
+    this.placer.moveTo(point.x, point.z, this.heightAt);
+    const placement = this.placer.placement!;
+    if (placement.x !== before.x || placement.y !== before.y) this.handlePlacementChange();
+    if (confirm && !placement.problem) this.options.onPlacementConfirm(placement);
+  }
+
+  private findGroundAt(ray: THREE.Ray): THREE.Vector3 | undefined {
+    return findGround(ray, highestGround(this.store.map.maxElevation), this.heightAt);
+  }
+
   private selectAt(screenX: number, screenY: number): void {
-    const heightAt = (x: number, y: number) => this.heightAt(x, y);
-    const highest = highestGround(this.store.map.maxElevation);
     const ray = this.mapCamera.rayThrough(screenX, screenY);
-    const point = findGround(ray, highest, heightAt);
+    const point = this.findGroundAt(ray);
     const building = this.cityModels.findAlong(ray);
     if (building && (!point || building.distance < ray.origin.distanceTo(point))) {
       this.clearSelection();
@@ -242,7 +338,7 @@ export class MapScene {
     if (isBlocked(this.store, x, y)) return;
 
     const { terrains, passabilities } = this.store.map;
-    this.tileMarker.show(x, y, heightAt);
+    this.tileMarker.show(x, y, this.heightAt);
     this.markerChanged = true;
     this.options.onSelect({
       tile: {
@@ -255,11 +351,11 @@ export class MapScene {
   }
 
   /** Height of the ground at any point of the map, if it is drawn. */
-  private heightAt(x: number, y: number): number | undefined {
+  private readonly heightAt = (x: number, y: number): number | undefined => {
     const { chunkSize } = this.store.map;
     const key = chunkKey(Math.floor(x / chunkSize), Math.floor(y / chunkSize));
     return this.drawnChunks.get(key)?.shape.heightAt(x, y);
-  }
+  };
 
   private resize(): void {
     const { clientWidth, clientHeight } = this.options.container;

@@ -76,15 +76,19 @@ model City {
 }
 
 model Building {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  cityId    String   @map("city_id") @db.Uuid
+  id         String   @id @default(uuid(7)) @db.Uuid
+  cityId     String   @map("city_id") @db.Uuid
   /// An id of `rules/buildings.json`.
-  type      String
+  type       String
   /// The tile of its corner with the lowest x and y.
-  x         Int
-  y         Int
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  city      City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  x          Int
+  y          Int
+  /// Quarters of a turn, clockwise seen from above.
+  turn       Int      @default(0)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// When it stops being under construction. By default it is born finished, like the center of a city.
+  finishedAt DateTime @default(now()) @map("finished_at") @db.Timestamptz(3)
+  city       City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
 
   @@index([cityId])
   @@map("buildings")

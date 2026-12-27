@@ -48,6 +48,8 @@ Then open http://localhost:5173 and create an account. Controls of the map:
 - Turn it a quarter with the two round arrows, or with the keys Q and E.
 - Tap a tile or a building to see what it is. Tiles that nobody can cross do not answer.
 - Go back to your city with the house, or with the key H.
+- Open the buildings with their button at the bottom, or with the key B. Choose one, move it over the map and click to build it.
+  On a touch screen, tap the place and then ✓. Turn it with ⟳ or with the key R, and cancel with × or with Escape.
 - Tap the minimap to go to that place. Its white frame is what the screen shows.
 
 The server listens on http://127.0.0.1:3000 and plays `map1`. Set `MAP_ID`, `HOST` or `PORT` to change that,
@@ -60,6 +62,7 @@ for example `MAP_ID=map2 npm run dev`. Settings can also be written in `server/.
 | `GET /api/session` | The player who is signed in, or `null` |
 | `DELETE /api/session` | Signs out |
 | `PUT /api/cities/mine` | Gives the player their city the first time. After that, it changes nothing |
+| `POST /api/cities/mine/buildings` | Starts a building: `{ "type": "house", "x": 140, "y": 88, "turn": 0 }`. Answers with it, or with the problem |
 | `GET /api/cities` | The types of buildings, and every city with its owner and its buildings |
 | `GET /api/map` | Name, size, terrains, passabilities and resources of the map |
 | `GET /api/map/overview` | Terrain and passability of the whole map, reduced to 256 tiles per side at most |
@@ -135,8 +138,9 @@ Files that decide how the map looks, in `web/src/map/`:
 | `Sun.ts` | Sunlight and shadows |
 | `resourceMeshes.ts` | Where trees and rocks go, and their material |
 | `natureModels.ts` | Shape and colors of trees and rocks |
-| `buildingModels.ts` | Shape and colors of the buildings |
-| `CityModels.ts` | Where buildings go, and which model each type has |
+| `buildingModels.ts` | Shape and colors of each building, and the scaffold around it while it is built |
+| `buildingParts.ts` | What buildings share: roofs, windows, doors and colors |
+| `CityModels.ts` | Where buildings go, and how they rise during the construction |
 
 The ground follows `passability.png`, so what players see is what they can cross. At the center of each tile:
 
@@ -187,10 +191,12 @@ The numbers of the game are in `server/rules/`. Change them and restart the serv
 
 | File | Contents |
 |---|---|
-| `buildings.json` | Types of buildings: size in tiles, and terrains where they can stand |
-| `cities.json` | `firstBuilding`, which every city has from the beginning, and `minDistanceBetweenCities`, in tiles between centers |
+| `buildings.json` | Types of buildings: size in tiles, terrains where they can stand, `buildSeconds` in real time, and whether players can build them (`buildable`) |
+| `cities.json` | `firstBuilding`, which every city has from the beginning, and `minDistanceBetweenCities`, in tiles between centers. `minGapBetweenBuildings` and `maxGapBetweenBuildings`, in free tiles between edges |
 
 - A player gets their city the first time they enter the game, in one of the free starts, by chance. A start is
-  free if every city is at least `minDistanceBetweenCities` away. If none is free, the player can only look around.
-- Changes do not move the cities that already exist.
-- A new type of building also needs a model, in `web/src/map/CityModels.ts`. Without it, it is not drawn.
+  free if every city is at least `minDistanceBetweenCities` away and nobody has built there. If none is free, the player can only look around.
+- Changes do not move the cities that already exist, nor the end of a construction that has already started.
+- A building needs `minGapBetweenBuildings` free tiles to any other, and `maxGapBetweenBuildings` at most to one of the same city.
+- A new type of building also needs a model, in `web/src/map/buildingModels.ts`, and a name, in `web/src/ui/buildingTexts.ts`.
+  Without a model, it is not drawn.

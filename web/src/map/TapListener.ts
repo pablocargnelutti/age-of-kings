@@ -1,15 +1,17 @@
 /** How far, in pixels, a finger can slip and still be tapping instead of dragging. */
 const MAX_SLIP = 8;
 
+type OnTap = (x: number, y: number, isMouse: boolean) => void;
+
 /** Tells a tap or click from the gestures that move the map, which start in the same way. */
 export class TapListener {
   private readonly element: HTMLElement;
-  private readonly onTap: (x: number, y: number) => void;
+  private readonly onTap: OnTap;
   private readonly abortController = new AbortController();
   private start: { pointerId: number; x: number; y: number } | undefined;
 
   /** `onTap` gets the position in pixels, from the top left corner of the element. */
-  constructor(element: HTMLElement, onTap: (x: number, y: number) => void) {
+  constructor(element: HTMLElement, onTap: OnTap) {
     this.element = element;
     this.onTap = onTap;
     const { signal } = this.abortController;
@@ -34,11 +36,11 @@ export class TapListener {
     if (Math.hypot(clientX - this.start.x, clientY - this.start.y) > MAX_SLIP) this.cancel();
   }
 
-  private handleUp({ pointerId, clientX, clientY }: PointerEvent): void {
+  private handleUp({ pointerId, pointerType, clientX, clientY }: PointerEvent): void {
     if (this.start?.pointerId !== pointerId) return;
     this.cancel();
     const { left, top } = this.element.getBoundingClientRect();
-    this.onTap(clientX - left, clientY - top);
+    this.onTap(clientX - left, clientY - top, pointerType === 'mouse');
   }
 
   private cancel(): void {

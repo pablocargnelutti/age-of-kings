@@ -27,7 +27,7 @@ export function asNumber(value: unknown, label: string): number {
   return value;
 }
 
-/** A number of tiles. */
+/** For example, a number of tiles. */
 export function asWholeNumber(value: unknown, label: string, min = 0): number {
   if (!Number.isInteger(value) || (value as number) < min) {
     throw new GameFileError(`${label} must be a whole number, ${min} or more`);

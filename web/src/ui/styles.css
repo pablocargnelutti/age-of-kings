@@ -119,10 +119,214 @@ body {
   pointer-events: auto;
 }
 
+.selection-panel progress {
+  width: 100%;
+  height: 8px;
+  margin-top: 8px;
+  accent-color: #f2c14e;
+}
+
+.hud-bar,
+.placement-bar {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: rgb(20 30 40 / 85%);
+  translate: -50%;
+}
+
+.hud-bar {
+  display: flex;
+  gap: 4px;
+  max-width: calc(100vw - 32px);
+  padding: 4px;
+  overflow-x: auto;
+}
+
+.hud-bar button {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 76px;
+  height: 60px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  background: none;
+  font-size: 0.8rem;
+}
+
+.hud-bar button:hover {
+  background: rgb(255 255 255 / 12%);
+}
+
+.hud-bar svg {
+  width: 30px;
+  height: 30px;
+  fill: #f2c14e;
+}
+
+.placement-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(420px, 100vw - 32px);
+  min-height: 68px;
+  padding: 8px 12px;
+}
+
+.placement-bar div {
+  flex: 1;
+}
+
+.placement-bar h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.placement-bar p {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+}
+
+.placement-bar .is-problem {
+  color: #ffab9f;
+}
+
+.placement-bar button {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: rgb(255 255 255 / 14%);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.placement-bar .confirm {
+  color: #1d2a36;
+  background: #8fdc6a;
+}
+
+.placement-bar .confirm:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.for-touch {
+  display: none;
+}
+
+/* A computer with a touch screen gets both ways. */
+@media (any-pointer: coarse) {
+  .for-touch {
+    display: revert;
+  }
+
+  .for-mouse {
+    display: none;
+  }
+}
+
+.hud-popup {
+  box-sizing: border-box;
+  width: min(640px, 100vw - 32px);
+  max-height: min(640px, 100dvh - 32px);
+  padding: 0;
+  border: 1px solid rgb(242 193 78 / 45%);
+  border-radius: 12px;
+  color: #fff;
+  background: #1f2d3a;
+}
+
+.hud-popup::backdrop {
+  background: rgb(10 20 30 / 50%);
+}
+
+.hud-popup-content {
+  padding: 16px;
+}
+
+.hud-popup header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.hud-popup h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.hud-popup header button {
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px -8px 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font-size: 1.6rem;
+}
+
+.building-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.building-list button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: inherit;
+  background: rgb(255 255 255 / 8%);
+}
+
+.building-list button:hover {
+  border-color: #f2c14e;
+  background: rgb(255 255 255 / 14%);
+}
+
+.building-list img {
+  width: 112px;
+  height: 112px;
+}
+
+.building-list span {
+  color: #c9d6e2;
+  font-size: 0.85rem;
+}
+
+/* The bar at the bottom can be as wide as the screen, so everything else goes above it. */
+@media (width < 960px) {
+  .selection-panel,
+  .navigation {
+    bottom: 100px;
+  }
+}
+
 /* On a phone there is no room for both side by side. */
 @media (width < 520px) {
   .selection-panel {
-    bottom: 200px;
+    top: 112px;
+    bottom: auto;
   }
 }
 

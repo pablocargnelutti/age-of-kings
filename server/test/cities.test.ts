@@ -110,9 +110,27 @@ for (const mapId of ['map1', 'map2']) {
 
 test('rejects starts where the first building does not fit', async () => {
   const [type] = (await cities.getSummary(database)).buildingTypes;
-  const rules = { firstBuilding: { ...type!, terrains: ['snow'] }, minDistanceBetweenCities: 60 };
-  assert.throws(() => new Cities(map, [type!], rules), /map2\/starts\.json: "townCenter" does not fit at .* is "valley"/);
+  const rules = {
+    firstBuilding: { ...type!, terrains: ['snow'] },
+    minDistanceBetweenCities: 60,
+    minGapBetweenBuildings: 1,
+    maxGapBetweenBuildings: 3,
+  };
+  assert.throws(() => new Cities(map, [type!], rules), /map2\/starts\.json: "townCenter" does not fit at .* wrongTerrain/);
   assert.throws(() => new Cities(map, [{ ...type!, terrains: ['valey'] }], rules), /unknown terrain "valey"/);
+});
+
+test('a start where somebody has built is not used', async () => {
+  const [ana, ben] = await createPlayers(2);
+  const crowded = await loadCities(map, { minDistanceBetweenCities: 1 });
+  await crowded.settle(database, ana!, () => 0);
+  const { id: cityId } = await database.city.findFirstOrThrow();
+  const next = map.starts[1]!;
+  await database.building.create({ data: { cityId, type: 'house', x: next.x + 2, y: next.y } });
+
+  await crowded.settle(database, ben!, () => 0);
+  const [, city] = (await crowded.getSummary(database)).cities;
+  assert.deepEqual([city!.x, city!.y], [map.starts[2]!.x, map.starts[2]!.y]);
 });
 
 test('the first visit of a player creates their city', async () => {
