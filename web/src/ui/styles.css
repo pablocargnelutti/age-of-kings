@@ -132,11 +132,113 @@ button {
 
 .frame-counter {
   position: absolute;
-  top: 16px;
+  top: 72px;
   right: 16px;
   padding: 8px 12px;
   border-radius: 6px;
   background: rgb(0 0 0 / 60%);
   color: white;
   pointer-events: none;
+}
+
+.player-bar {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 12px;
+  border-radius: 6px;
+  background: rgb(20 30 40 / 75%);
+}
+
+.player-bar span {
+  /* Leaves room for the name of the map on a phone. */
+  max-width: min(220px, 30vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-bar button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  color: inherit;
+  background: none;
+  font-size: 0.9rem;
+  text-decoration: underline;
+}
+
+.sign-in {
+  display: grid;
+  place-content: center;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 16px;
+}
+
+.sign-in form {
+  display: grid;
+  gap: 16px;
+  box-sizing: border-box;
+  width: min(360px, 100vw - 32px);
+  padding: 24px;
+  border-radius: 6px;
+  background: rgb(20 30 40 / 75%);
+}
+
+.sign-in h1,
+.sign-in p {
+  margin: 0;
+}
+
+.sign-in label {
+  display: grid;
+  gap: 4px;
+}
+
+.sign-in small {
+  color: #c9d6e2;
+}
+
+.sign-in input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #7d93a8;
+  border-radius: 6px;
+  /* Smaller text makes iPhones zoom in when typing. */
+  font: inherit;
+}
+
+.sign-in button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 6px;
+}
+
+.sign-in button[type='submit'] {
+  color: #1d2a36;
+  background: #f2c14e;
+  font-weight: 600;
+}
+
+.sign-in button[type='button'] {
+  color: inherit;
+  background: none;
+  text-decoration: underline;
+}
+
+.sign-in button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.sign-in [role='alert'] {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #8c2f2f;
 }

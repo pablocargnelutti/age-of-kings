@@ -21,11 +21,14 @@ flowchart LR
   end
   subgraph server [server: Node]
     connections --> game
+    connections --> users
+    game --> database
+    users --> database
   end
   api -- HTTP --> connections
 ```
 
-Las flechas dicen quién usa a quién. `users/` no aparece porque todavía está vacía.
+Las flechas dicen quién usa a quién.
 
 | Regla | Estado |
 |---|---|
@@ -33,6 +36,8 @@ Las flechas dicen quién usa a quién. `users/` no aparece porque todavía está
 | Todo el código va en inglés: carpetas, archivos, nombres, comentarios, mensajes de error y tests. | Decidido |
 | En el repositorio solo entra código oficial, no pruebas de concepto. | Decidido |
 | El server también usa TypeScript. Node lo ejecuta directamente, sin compilar. | En uso |
+| Los datos se guardan en PostgreSQL, con Prisma. | Decidido |
+| Se entra con email y contraseña, y hay que entrar para ver el mapa. | Decidido |
 | El server manda. El web muestra y pide, pero nunca decide una regla del juego. | Sugerencia |
 
 Por ejemplo, el web puede dejar tocar solo las casillas transitables, porque así es más cómodo. Pero cuando tocar una casilla sirva para mover gente, el server tiene que comprobar de nuevo que se pueda pasar. El navegador de un jugador se puede modificar; el server, no.
@@ -50,20 +55,26 @@ server/
       http/
     game/            Reglas y estado del juego
       map/
-    users/           Cuentas y sesiones (vacía por ahora)
+      players/       Quién es cada uno dentro del mundo
+    users/           Cuentas, contraseñas y sesiones
+    database/        Abre la base de datos
+    commands/        Tareas de quien administra el server
+  prisma/            Las tablas y sus cambios
   maps/              Un mapa por carpeta: map1, map2...
   test/
 ```
 
 | Carpeta | Qué hace | Qué no hace | Puede importar |
 |---|---|---|---|
-| `main.ts` | Lee los ajustes, carga el mapa y abre el server | Reglas ni respuestas a clientes | Todas |
+| `main.ts` | Lee los ajustes, carga el mapa, abre la base de datos y abre el server | Reglas ni respuestas a clientes | Todas |
 | `config/` | Lee y comprueba las variables de entorno | Reglas del juego | Ninguna |
-| `connections/` | Recibe el pedido, comprueba su forma, llama a quien sabe y responde | Decidir reglas | `game/`, `users/` |
-| `game/` | Decide qué pasa en el juego | Saber de HTTP, de contraseñas o de quién está conectado | Ninguna |
-| `users/` | Sabe quién es cada persona y si inició sesión | Saber de ciudades, recursos o ataques | Ninguna |
+| `connections/` | Recibe el pedido, comprueba su forma, llama a quien sabe y responde | Decidir reglas | `game/`, `users/`, `database/` |
+| `game/` | Decide qué pasa en el juego | Saber de HTTP, de contraseñas o de quién está conectado | `database/` |
+| `users/` | Sabe quién es cada persona y si inició sesión | Saber de jugadores, ciudades o ataques | `database/` |
+| `database/` | Abre la base de datos | Saber qué significan los datos | Ninguna |
+| `commands/` | Tareas que se ejecutan a mano, como cambiar una contraseña olvidada | Decidir reglas | Todas |
 
-Las filas de `main.ts`, `config/`, `connections/` y `game/` están **en uso**. Lo de `users/` es **sugerencia**, porque todavía no tiene código.
+Todo esto está **en uso**.
 
 ### Dónde pongo algo nuevo
 
@@ -83,12 +94,33 @@ Así funciona hoy cuando el web pide un trozo del mapa:
 4. `GameMap` devuelve el trozo, o `undefined` si queda fuera del mapa.
 5. `mapRoutes.ts` lo envía, o responde 404.
 
-Lo nuevo sigue los mismos pasos. Cuando haya cuentas, `connections/` le preguntará a `users/` quién hace el pedido y le pasará a `game/` solo el id del jugador (**sugerencia**).
+Antes del paso 2, `connections/` comprueba quién hace el pedido, como se explica abajo. Lo nuevo sigue los mismos pasos.
+
+### Cuentas y jugadores
+
+La **cuenta** es quién eres: email y contraseña. El **jugador** es quién eres dentro del mundo. Que estén separados está **decidido**; lo demás de esta sección está **en uso**.
+
+- **El juego solo conoce al jugador.** Una ciudad es de un jugador, nunca de una cuenta. `game/` recibe el id de la cuenta una sola vez, al crear el jugador, y no sabe qué hay detrás. Así, agregar otra forma de entrar no toca el juego.
+- **La sesión se comprueba en un solo lugar.** `PlayerSession.ts` lee la cookie, le pregunta a `users/` de qué cuenta es, busca su jugador y lo deja en `request.player`.
+- **Las rutas del juego se registran dentro del grupo protegido de `httpServer.ts`.** Quien no entró recibe 401, sin escribir nada más en cada ruta.
+- **Hoy hay un jugador por cuenta**, porque hay un solo mundo. Si algún día hay varios, cambia la tabla `players` y no la cuenta.
+- **Las contraseñas y las sesiones se guardan como un resumen** que no se puede deshacer. Quien lea la base de datos no puede entrar con lo que ve.
+
+### La base de datos
+
+**En uso.**
+
+- **Todas las tablas están en `prisma/schema.prisma`**, agrupadas por la carpeta que las usa.
+- **Cada tema lee y escribe solo sus tablas.** Si `cities/` necesita algo de un jugador, se lo pide a `players/`.
+- **Lo que tiene que pasar todo junto va en una transacción.** Las funciones reciben `database` como primer dato, y sirve igual una transacción. Por ejemplo, la cuenta y su jugador se crean juntos o no se crea ninguno.
+- **Las tablas cambian con migraciones.** Se edita `schema.prisma`, se ejecuta `npm run new-migration` y se sube el archivo SQL que aparece en `prisma/migrations/`. Una migración que ya está en `main` no se modifica: se agrega otra.
+- **Se usa Prisma 7.** La versión 8 salió en diciembre de 2026, está reescrita y todavía le faltan funciones que el juego puede necesitar.
 
 ### Cómo crece `game/`
 
 **Sugerencia.** Una carpeta por tema del juego, al lado de `map/`, con el nombre que usaría un jugador: `cities/`, `people/`, `research/`, `trade/`, `combat/`.
 
+- Ya existen `map/` y `players/`.
 - La carpeta se crea cuando se programa ese tema, no antes.
 - Un tema puede usar a otro, pero no en círculo. Si `cities/` usa `map/`, `map/` no usa `cities/`.
 - Los números que ajustan el juego, como tiempos y costos, van en JSON y no dentro del código. Que todo sea configurable con JSON está **decidido**; en qué carpeta van esos archivos falta definirlo.
@@ -115,6 +147,8 @@ web/
 Todo esto está **en uso**.
 
 - **`ui/` y `map/` se hablan por un solo lugar.** `App.tsx` espera a que estén listos el relieve y las pinceladas; después, `MapView.tsx` crea `MapScene` y le pasa funciones para enterarse de lo que ocurre, como `onConnectionChange`. Lo nuevo que el mapa tenga que avisar a los menús va por el mismo camino.
+- **Todo pedido del juego usa `requestAsPlayer`, de `api/http.ts`.** Si la sesión terminó, avisa a `App.tsx` y vuelve la pantalla para entrar.
+- **El server dice qué salió mal con un código, como `nameTaken`, y `ui/` pone el texto.**
 - **Los tipos de los datos se escriben una vez, en el server.** `api/` los importa y los reparte al resto del web. Si el server cambia un dato, `npm run typecheck` señala qué se rompió en el web. Del server se importan solo tipos, nunca código que se ejecute.
 - **El aspecto es estilizado** (**decidido**): formas grandes y algo exageradas, colores vivos y texturas que parecen pintadas, sin ser infantil. Las texturas y los modelos del mapa se hacen por código en `map/`; no se usan fotos.
 - **Los cálculos pesados van en un worker**, como `ground.worker.ts`, para que el mapa no se trabe.
@@ -130,7 +164,7 @@ Todo esto está **en uso**.
 - **Comentarios:** explican el porqué o una unidad de medida, no repiten lo que dice el código.
 - **Errores de quien prepara el juego**, como un mapa mal pintado: el server no arranca y dice el archivo y el píxel.
 - **Errores de un cliente**, como pedir algo que no existe: el server responde con el código HTTP que corresponde y sigue funcionando.
-- **Tests:** van en `test/`, con el nombre de lo que prueban (`mapLoader.test.ts`). Toda regla nueva de `game/` lleva el suyo (**sugerencia**).
+- **Tests:** van en `test/`, con el nombre de lo que prueban (`mapLoader.test.ts`). Toda regla nueva de `game/` lleva el suyo (**sugerencia**). Los que usan la base de datos van contra un PostgreSQL de verdad, en una base aparte que se vacía sola. Hoy la usa un solo archivo, `sessionRoutes.test.ts`; si otro la necesita, hay que evitar que corran a la vez.
 
 ## 5. Pasos para agregar algo
 
@@ -138,11 +172,12 @@ Todo esto está **en uso**.
 
 1. Definir las reglas en el documento de su tema.
 2. Programar la regla y su test en `server/src/game/`.
-3. Agregar el pedido en `server/src/connections/http/`, en un archivo por tema, como `mapRoutes.ts`.
-4. Agregar la función que lo llama en `web/src/api/`.
-5. Mostrarlo en `web/src/ui/`, en `web/src/map/` o en los dos.
-6. Ejecutar `npm test` y `npm run typecheck` en `server/` y en `web/`.
-7. Si cambió la estructura, actualizar este documento.
+3. Si hay que guardar datos, agregar la tabla en `server/prisma/schema.prisma` y ejecutar `npm run new-migration`.
+4. Agregar el pedido en `server/src/connections/http/`, en un archivo por tema, como `mapRoutes.ts`, y registrarlo en el grupo protegido de `httpServer.ts`.
+5. Agregar la función que lo llama en `web/src/api/`.
+6. Mostrarlo en `web/src/ui/`, en `web/src/map/` o en los dos.
+7. Ejecutar `npm test` y `npm run typecheck` en `server/` y en `web/`.
+8. Si cambió la estructura, actualizar este documento.
 
 ## 6. Lo que falta definir
 
@@ -150,8 +185,8 @@ No frena nada de lo que ya funciona. Cada punto se decide cuando haga falta y se
 
 | Tema | Cuándo hará falta |
 |---|---|
-| Dónde se guardan las partidas y las cuentas (base de datos) | Al programar lo primero que no se pueda perder si el server se reinicia |
 | Cómo avisa el server al web sin que este pregunte, por ejemplo de un ataque. Iría en `connections/`, al lado de `http/` | Al programar lo primero que cambie solo en pantalla |
 | Cómo avanza el tiempo del juego | Al programar construcciones o viajes |
-| Cómo se inicia sesión | Al empezar `users/` |
+| Confirmar el email y recuperar la contraseña por correo. Hace falta un servicio de envío | Antes de publicar el juego |
+| Dónde se publica, con HTTPS y copias de la base de datos | Antes de publicar el juego |
 | En qué carpeta van los JSON con las reglas de una partida | Al programar la primera regla con números |

@@ -7,19 +7,35 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "postinstall": "prisma generate",
     "start": "node src/main.ts",
+    "predev": "npm run migrate",
     "dev": "node --watch src/main.ts",
+    "migrate": "prisma migrate deploy",
+    "new-migration": "prisma migrate dev",
+    "set-password": "node src/commands/setPassword.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc"
   },
   "dependencies": {
     "@fastify/compress": "^9.4.3",
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/rate-limit": "^11.3.1",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "fastify": "^5.12.10",
-    "pngjs": "^7.0.0"
+    "pngjs": "^7.0.0",
+    "prisma": "^7.10.1"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@types/pngjs": "^6.0.5",
     "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "^3.22.1"
+    },
+    "mysql2": "^3.24.7"
   }
 }

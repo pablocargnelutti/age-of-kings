@@ -1,22 +1,23 @@
 import { useEffect, useState } from 'react';
-import { fetchMapOverview, fetchMapSummary, type MapOverview, type MapSummary } from '../api/mapApi.ts';
-import { loadMapAssets, type MapAssets } from '../map/mapAssets.ts';
-import { MapView } from './MapView.tsx';
+import { onSignedOut } from '../api/http.ts';
+import { fetchPlayer, type Player } from '../api/sessionApi.ts';
+import { Game } from './Game.tsx';
+import { PlayerBar } from './PlayerBar.tsx';
+import { ServerDown } from './ServerDown.tsx';
+import { SignInScreen } from './SignInScreen.tsx';
 
+/** Asks who the player is, and only then shows the game. */
 export function App() {
-  const [loaded, setLoaded] = useState<{ map: MapSummary; overview: MapOverview; assets: MapAssets }>();
+  /** `undefined` until the server answers, and `null` when nobody is signed in. */
+  const [player, setPlayer] = useState<Player | null>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([
-      fetchMapSummary(controller.signal),
-      fetchMapOverview(controller.signal),
-      loadMapAssets(),
-    ]).then(
-      ([map, overview, assets]) => {
-        if (!controller.signal.aborted) setLoaded({ map, overview, assets });
+    fetchPlayer(controller.signal).then(
+      (found) => {
+        if (!controller.signal.aborted) setPlayer(found);
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
@@ -27,22 +28,26 @@ export function App() {
     return () => controller.abort();
   }, [attempt]);
 
-  if (loaded) return <MapView {...loaded} />;
+  useEffect(() => onSignedOut(() => setPlayer(null)), []);
+
+  if (player) {
+    return (
+      <>
+        <Game />
+        <PlayerBar player={player} onSignOut={() => setPlayer(null)} />
+      </>
+    );
+  }
+
+  if (player === null) return <SignInScreen onSignIn={setPlayer} />;
 
   if (failed) {
     const retry = () => {
       setFailed(false);
       setAttempt(attempt + 1);
     };
-    return (
-      <main className="message">
-        <p>The server is not answering.</p>
-        <button type="button" onClick={retry}>
-          Try again
-        </button>
-      </main>
-    );
+    return <ServerDown onRetry={retry} />;
   }
 
-  return <main className="message">Loading the map…</main>;
+  return <main className="message">Loading…</main>;
 }
