@@ -18,6 +18,7 @@ import { findGround } from './groundPicker.ts';
 import type { MapAssets } from './mapAssets.ts';
 import { MapCamera } from './MapCamera.ts';
 import { Minimap } from './Minimap.ts';
+import { createPavingTexels, findPavedTiles, type TileSet } from './paving.ts';
 import { ResourceModels } from './resourceMeshes.ts';
 import { Sun } from './Sun.ts';
 import { TapListener } from './TapListener.ts';
@@ -86,6 +87,8 @@ export class MapScene {
   private readonly groundCalculator: GroundCalculator;
   private readonly resourceModels: ResourceModels;
   private readonly cityModels: CityModels;
+  /** The stone path of each city, by the id of the city. */
+  private readonly pavedTiles = new Map<string, TileSet>();
   private readonly cityLabels: CityLabels;
   private readonly placer: BuildingPlacer;
   private readonly sun = new Sun();
@@ -124,6 +127,7 @@ export class MapScene {
     this.groundCalculator = new GroundCalculator(map, assets.relief);
     this.resourceModels = new ResourceModels(this.store, assets);
     this.cityModels = new CityModels(world, assets);
+    for (const { id } of world.cities) this.updatePavedTiles(id);
     this.cityLabels = new CityLabels(container, world.cities, playerId);
     this.placer = new BuildingPlacer(this.store, world, playerId, this.cityModels, assets);
     const start = this.ownCity() ?? { x: map.width / 2, y: map.height / 2 };
@@ -226,7 +230,45 @@ export class MapScene {
       this.scene.add(mesh);
       this.shadowsAreOld = true;
     }
+    this.repave(city.id);
     return placed;
+  }
+
+  /** Takes a building of the player off the map. */
+  removeBuilding(buildingId: string): void {
+    const mesh = this.cityModels.removeBuilding(buildingId);
+    if (mesh) {
+      this.scene.remove(mesh);
+      for (const drawn of this.drawnChunks.values()) {
+        drawn.buildings = drawn.buildings.filter((other) => other !== mesh);
+      }
+      this.shadowsAreOld = true;
+    }
+    const city = this.ownCity();
+    if (city) this.repave(city.id);
+  }
+
+  /** Lays the stone path of a city again, after its buildings changed. */
+  private repave(cityId: string): void {
+    this.updatePavedTiles(cityId);
+    for (const drawn of this.drawnChunks.values()) this.pave(drawn.ground);
+    this.markerChanged = true;
+  }
+
+  private updatePavedTiles(cityId: string): void {
+    const { maxGapBetweenBuildings } = this.options.world.gapRules;
+    this.pavedTiles.set(cityId, findPavedTiles(this.cityModels.footprintsOf(cityId), maxGapBetweenBuildings));
+  }
+
+  private pave(ground: Ground): void {
+    const [left, top, width, height] = ground.area.toArray() as [number, number, number, number];
+    const cities = [...this.pavedTiles.values()];
+    ground.pave(
+      createPavingTexels(
+        { left, top, width, height },
+        (x, y) => cities.some((tiles) => tiles.has(x, y)) && canBePaved(this.store, x, y),
+      ),
+    );
   }
 
   /** Draws a frame only if something changed since the last one. */
@@ -438,6 +480,7 @@ export class MapScene {
   private drawChunk({ chunkX, chunkY, data }: GroundAnswer): void {
     const chunk = this.store.get(chunkX, chunkY)!;
     const ground = createGround(this.options.assets, data, chunk, this.sun.direction);
+    this.pave(ground);
     const water = data.wetArea && this.water.createMesh(ground, data.wetArea);
     const shape = new GroundShape(data.shape);
     const resources = this.resourceModels.createMeshes(chunk, shape);
@@ -460,4 +503,12 @@ export class MapScene {
     this.drawnChunks.delete(key);
     this.shadowsAreOld = true;
   }
+}
+
+/** The path goes around trees, rocks and water. */
+function canBePaved(store: TileStore, x: number, y: number): boolean {
+  if (!store.isInside(x, y)) return false;
+  const { passabilities, resources } = store.map;
+  const { land, ship } = passabilities[store.passabilityAt(x, y)]!;
+  return land && !ship && resources[store.resourceAt(x, y)]!.id === 'none';
 }

@@ -6,7 +6,7 @@ export function TilePanel({ tile, onClose }: { tile: Tile; onClose: () => void }
   const { x, y, terrain, passability } = tile;
   return (
     <section className="selection-panel" aria-label="Selected tile">
-      <button type="button" aria-label="Close" onClick={onClose}>
+      <button type="button" className="close" aria-label="Close" onClick={onClose}>
         ×
       </button>
       <h2>{terrain.id}</h2>

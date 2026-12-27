@@ -118,6 +118,8 @@ La **cuenta** es quién eres: email y contraseña. El **jugador** es quién eres
 - **Las ciudades se fundan de a una.** Un candado en la base de datos evita que dos jugadores reciban el mismo lugar.
 - **Se construye con `POST /api/cities/mine/buildings`.** `placement.ts` comprueba el terreno y las distancias. El mismo candado evita que dos pedidos a la vez ocupen el mismo lugar.
 - **Una construcción guarda cuándo termina.** Está "construyendo" hasta que pasa esa hora; nadie tiene que cambiarla después, y sigue aunque el server esté apagado. El server envía los segundos que faltan, porque el reloj del navegador puede estar mal.
+- **Demoler y cancelar una construcción son lo mismo:** `DELETE /api/cities/mine/buildings/:id` borra el edificio. El centro no se puede borrar.
+- **La vereda no se guarda ni pasa por el server.** Es solo dibujo: el web la calcula a partir de los edificios, en `web/src/map/paving.ts`.
 - **Una ciudad pertenece a un mapa.** Si el server cambia de mapa, cada jugador recibe otra ciudad, y las anteriores quedan guardadas.
 
 ### Los archivos de configuración

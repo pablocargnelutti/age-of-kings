@@ -50,6 +50,7 @@ Then open http://localhost:5173 and create an account. Controls of the map:
 - Go back to your city with the house, or with the key H.
 - Open the buildings with their button at the bottom, or with the key B. Choose one, move it over the map and click to build it.
   On a touch screen, tap the place and then ✓. Turn it with ⟳ or with the key R, and cancel with × or with Escape.
+- Demolish a building of yours, or cancel its construction, from the panel that opens when you tap it.
 - Tap the minimap to go to that place. Its white frame is what the screen shows.
 
 The server listens on http://127.0.0.1:3000 and plays `map1`. Set `MAP_ID`, `HOST` or `PORT` to change that,
@@ -63,6 +64,7 @@ for example `MAP_ID=map2 npm run dev`. Settings can also be written in `server/.
 | `DELETE /api/session` | Signs out |
 | `PUT /api/cities/mine` | Gives the player their city the first time. After that, it changes nothing |
 | `POST /api/cities/mine/buildings` | Starts a building: `{ "type": "house", "x": 140, "y": 88, "turn": 0 }`. Answers with it, or with the problem |
+| `DELETE /api/cities/mine/buildings/:buildingId` | Demolishes a building, or cancels its construction. The center of the city stays |
 | `GET /api/cities` | The types of buildings, and every city with its owner and its buildings |
 | `GET /api/map` | Name, size, terrains, passabilities and resources of the map |
 | `GET /api/map/overview` | Terrain and passability of the whole map, reduced to 256 tiles per side at most |
@@ -134,6 +136,7 @@ Files that decide how the map looks, in `web/src/map/`:
 | `MountainRelief.ts` | The relief of real mountains, carved in big planes |
 | `brushTextures.ts` | Brush strokes that give everything its painted look |
 | `groundMaterial.ts` | Colors of the ground, and where there is grass, bare earth, rock, snow or sand |
+| `paving.ts` | Where the stone path of a city goes. `groundMaterial.ts` draws its stones |
 | `Water.ts` | Colors of the water, its net of light and its foam |
 | `Sun.ts` | Sunlight and shadows |
 | `resourceMeshes.ts` | Where trees and rocks go, and their material |

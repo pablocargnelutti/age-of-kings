@@ -1,6 +1,6 @@
 import type { CityProblem } from '../api/cityApi.ts';
 import type { Placement } from '../map/BuildingPlacer.ts';
-import { BUILD_PROBLEMS, buildingName } from './buildingTexts.ts';
+import { BUILDING_PROBLEMS, buildingName } from './buildingTexts.ts';
 
 export interface PlacementBarProps {
   placement: Placement;
@@ -19,7 +19,7 @@ export function PlacementBar({ placement, problem, onTurn, onConfirm, onCancel }
         <h2>{buildingName(placement.type)}</h2>
         <p role="status" className={problem ? 'is-problem' : undefined}>
           {problem ? (
-            BUILD_PROBLEMS[problem]
+            BUILDING_PROBLEMS[problem]
           ) : (
             <>
               <span className="for-mouse">Click to build it here</span>

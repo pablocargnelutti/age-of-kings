@@ -57,10 +57,12 @@ export interface City extends MapPlace {
 export interface CitiesSummary {
   buildingTypes: BuildingType[];
   gapRules: GapRules;
+  /** Id of the type that every city has on its center. It cannot be demolished. */
+  firstBuilding: string;
   cities: City[];
 }
 
 /** Why a building cannot stand on a spot. */
 export type SpotProblem = 'outsideMap' | 'wrongTerrain' | 'resourceInTheWay' | 'tooClose' | 'tooFar';
 
-export type CityProblem = 'worldFull' | 'noCity' | 'cannotBuildType' | SpotProblem;
+export type CityProblem = 'worldFull' | 'noCity' | 'cannotBuildType' | 'buildingNotFound' | 'cannotDemolish' | SpotProblem;

@@ -125,6 +125,32 @@ test('two requests at once cannot take the same place', async () => {
   assert.equal(await database.building.count(), 2);
 });
 
+test('demolishing frees the place, also during the construction', async () => {
+  const built = await cities.build(database, ana, house(15, 20));
+  await cities.demolish(database, ana, built.id);
+  assert.equal(await database.building.count(), 1);
+  await cities.build(database, ana, house(15, 20));
+});
+
+test('the rest of the city stays when a building in the middle is demolished', async () => {
+  const middle = await cities.build(database, ana, house(13, 20));
+  const far = await cities.build(database, ana, house(8, 20));
+  await cities.demolish(database, ana, middle.id);
+  const { buildings } = (await cities.getSummary(database)).cities[0]!;
+  assert.deepEqual(buildings.map(({ id }) => id).slice(1), [far.id]);
+});
+
+test('nobody demolishes the center of a city, or what belongs to others', async () => {
+  const [center] = (await cities.getSummary(database)).cities[0]!.buildings;
+  await assert.rejects(cities.demolish(database, ana, center!.id), { problem: 'cannotDemolish' });
+
+  const built = await cities.build(database, ana, house(15, 20));
+  const ben = await addPlayer('Ben');
+  await cities.settle(database, ben);
+  await assert.rejects(cities.demolish(database, ben, built.id), { problem: 'buildingNotFound' });
+  assert.equal(await database.building.count({ where: { id: built.id } }), 1);
+});
+
 test('a quarter of a turn swaps the sides of a building', async () => {
   const [type] = (await cities.getSummary(database)).buildingTypes;
   const long = { ...type!, size: { x: 5, y: 2 } };
@@ -162,5 +188,13 @@ test('answers with the new building, or with the problem', async () => {
 
   assert.equal((await build({ ...house(31, 26), turn: 4 })).statusCode, 400);
   assert.equal((await build({ type: 'house' })).statusCode, 400);
+
+  const demolish = (id: string) => server.inject({ method: 'DELETE', url: `/api/cities/mine/buildings/${id}`, cookies });
+  const { id } = created.json<Building>();
+  assert.equal((await demolish(id)).statusCode, 204);
+  const missing = await demolish(id);
+  assert.equal(missing.statusCode, 404);
+  assert.deepEqual(missing.json(), { problem: 'buildingNotFound' });
+  assert.equal((await demolish('1')).statusCode, 400);
   await server.close();
 });

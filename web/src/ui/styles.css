@@ -70,7 +70,7 @@ body {
   font-size: 0.9rem;
 }
 
-.selection-panel button {
+.selection-panel .close {
   position: absolute;
   top: 0;
   right: 0;
@@ -117,6 +117,31 @@ body {
   cursor: pointer;
   touch-action: none;
   pointer-events: auto;
+}
+
+.selection-panel .actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.selection-panel .actions button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: rgb(255 255 255 / 14%);
+  font-size: 0.9rem;
+}
+
+.selection-panel .actions .danger {
+  background: #a63a32;
+}
+
+.selection-panel .actions button:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .selection-panel progress {

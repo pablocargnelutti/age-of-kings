@@ -119,6 +119,13 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
           key={selection.building.building.id}
           {...selection.building}
           buildingTypes={world.buildingTypes}
+          canDemolish={
+            selection.building.city.playerId === playerId && selection.building.building.type !== world.firstBuilding
+          }
+          onDemolished={() => {
+            scene.current?.removeBuilding(selection.building.building.id);
+            closeSelection();
+          }}
           onClose={closeSelection}
         />
       )}

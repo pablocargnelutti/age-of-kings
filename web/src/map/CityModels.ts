@@ -37,7 +37,7 @@ export class CityModels {
   private readonly geometries = new Map<string, THREE.BufferGeometry>();
   private readonly material: THREE.Material;
   private readonly assets: MapAssets;
-  private readonly drawn = new Map<THREE.Object3D, PlacedBuilding>();
+  private readonly drawn = new Map<THREE.Mesh, PlacedBuilding>();
   private readonly constructions = new Map<THREE.Mesh, Construction>();
 
   constructor({ buildingTypes, cities }: CitiesSummary, assets: MapAssets) {
@@ -59,6 +59,26 @@ export class CityModels {
   /** Adds a building that was not there at the beginning. It still needs its mesh. */
   add(placed: PlacedBuilding): void {
     this.placedBuildings.push(placed);
+  }
+
+  /** Forgets a building. Returns its mesh, if it was drawn. */
+  removeBuilding(buildingId: string): THREE.Mesh | undefined {
+    const index = this.placedBuildings.findIndex(({ building }) => building.id === buildingId);
+    if (index !== -1) this.placedBuildings.splice(index, 1);
+    for (const [mesh, { building }] of this.drawn) {
+      if (building.id !== buildingId) continue;
+      this.remove(mesh);
+      return mesh;
+    }
+    return undefined;
+  }
+
+  /** The tiles that the buildings of a city cover. */
+  footprintsOf(cityId: string): Footprint[] {
+    return this.placedBuildings.flatMap(({ building, city }) => {
+      const type = city.id === cityId && this.types.get(building.type);
+      return type ? getFootprint(type, building) : [];
+    });
   }
 
   /** The point in the middle of a building, which decides the chunk it belongs to. */
@@ -132,7 +152,7 @@ export class CityModels {
   /** The first building that a line of sight meets, and how far it is. */
   findAlong(ray: THREE.Ray): (PlacedBuilding & { distance: number }) | undefined {
     const [hit] = new THREE.Raycaster(ray.origin, ray.direction).intersectObjects([...this.drawn.keys()], false);
-    return hit && { ...this.drawn.get(hit.object)!, distance: hit.distance };
+    return hit && { ...this.drawn.get(hit.object as THREE.Mesh)!, distance: hit.distance };
   }
 
   dispose(): void {

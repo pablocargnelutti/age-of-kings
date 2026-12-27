@@ -1,21 +1,25 @@
 import { useEffect, useState } from 'react';
-import type { BuildingType } from '../api/cityApi.ts';
+import { type BuildingType, demolish, getCityProblem } from '../api/cityApi.ts';
 import type { PlacedBuilding } from '../map/CityModels.ts';
-import { buildingName } from './buildingTexts.ts';
+import { BUILDING_PROBLEMS, buildingName } from './buildingTexts.ts';
 import { formatDuration } from './formatDuration.ts';
 
 export interface BuildingPanelProps extends PlacedBuilding {
   buildingTypes: BuildingType[];
+  /** Whether the player owns it and it can be demolished. */
+  canDemolish: boolean;
+  onDemolished: () => void;
   onClose: () => void;
 }
 
 /** What the player can see about the selected building. */
-export function BuildingPanel({ building, city, buildingTypes, onClose }: BuildingPanelProps) {
+export function BuildingPanel(props: BuildingPanelProps) {
+  const { building, city, buildingTypes, canDemolish, onDemolished, onClose } = props;
   const secondsLeft = useSecondsUntil(building.finishesAt);
   const type = buildingTypes.find(({ id }) => id === building.type);
   return (
     <section className="selection-panel" aria-label="Selected building">
-      <button type="button" aria-label="Close" onClick={onClose}>
+      <button type="button" className="close" aria-label="Close" onClick={onClose}>
         ×
       </button>
       <h2>{buildingName(building.type)}</h2>
@@ -29,7 +33,55 @@ export function BuildingPanel({ building, city, buildingTypes, onClose }: Buildi
       <p>
         Tile {building.x}, {building.y}
       </p>
+      {canDemolish && <DemolishButton buildingId={building.id} isFinished={secondsLeft === 0} onDemolished={onDemolished} />}
     </section>
+  );
+}
+
+/** Asks for confirmation before it demolishes, because the building does not come back. */
+function DemolishButton(props: { buildingId: string; isFinished: boolean; onDemolished: () => void }) {
+  const { buildingId, isFinished, onDemolished } = props;
+  const [step, setStep] = useState<'idle' | 'asking' | 'waiting'>('idle');
+  const [problem, setProblem] = useState<string>();
+  const action = isFinished ? 'Demolish' : 'Cancel construction';
+
+  const confirm = async () => {
+    setStep('waiting');
+    setProblem(undefined);
+    try {
+      await demolish(buildingId);
+      onDemolished();
+    } catch (error) {
+      console.error(error);
+      const cause = getCityProblem(error);
+      // It was demolished from another window.
+      if (cause === 'buildingNotFound') return onDemolished();
+      setProblem(BUILDING_PROBLEMS[cause ?? 'noAnswer']);
+      setStep('asking');
+    }
+  };
+
+  if (step === 'idle') {
+    return (
+      <div className="actions">
+        <button type="button" onClick={() => setStep('asking')}>
+          {action}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <>
+      <p role="alert">{problem ?? (isFinished ? 'It will be gone for good.' : 'What is already built will be lost.')}</p>
+      <div className="actions">
+        <button type="button" className="danger" disabled={step === 'waiting'} onClick={() => void confirm()}>
+          {action}
+        </button>
+        <button type="button" disabled={step === 'waiting'} onClick={() => setStep('idle')}>
+          Keep it
+        </button>
+      </div>
+    </>
   );
 }
 

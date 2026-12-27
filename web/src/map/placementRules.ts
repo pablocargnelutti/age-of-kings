@@ -48,7 +48,7 @@ export function findSpotProblem(
 }
 
 /** Free tiles between the edges of two buildings, also diagonally. It is negative if they overlap. */
-function measureGap(a: Footprint, b: Footprint): number {
+export function measureGap(a: Footprint, b: Footprint): number {
   const across = Math.max(b.x - (a.x + a.width), a.x - (b.x + b.width));
   const down = Math.max(b.y - (a.y + a.height), a.y - (b.y + b.height));
   return Math.max(across, down);
