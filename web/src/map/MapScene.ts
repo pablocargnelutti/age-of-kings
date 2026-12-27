@@ -28,6 +28,8 @@ import { chunkKey, TileStore } from './TileStore.ts';
 import { Water } from './Water.ts';
 
 const RETRY_DELAY_MS = 3000;
+/** Part of each side of the screen, in pixels, where a new building would be hard to see. */
+const EDGE = 120;
 /** Seconds between two frames when only the water moves. */
 const CALM_FRAME_TIME = 1 / 30;
 /** Longest time, in seconds, that new ground waits for its shadows while more ground arrives. */
@@ -197,7 +199,17 @@ export class MapScene {
     this.clearSelection();
     const { x, y } = this.mapCamera.view();
     this.placer.start(typeId, x, y, this.heightAt);
+    this.showPlacement();
     this.handlePlacementChange();
+  }
+
+  /** Moves the view to the building that is being placed, if it appeared near the edge of the screen or out of it. */
+  private showPlacement(): void {
+    const { clientWidth, clientHeight } = this.options.container;
+    const { position } = this.placer;
+    const { x, y } = this.mapCamera.screenPosition(position);
+    const isInView = x > EDGE && x < clientWidth - EDGE && y > EDGE && y < clientHeight - EDGE;
+    if (this.placer.placement && !isInView) this.mapCamera.moveTo(position.x, position.z);
   }
 
   /** Turns the building that is being placed. */

@@ -113,11 +113,14 @@ test('rejects starts where the first building does not fit', async () => {
   const rules = {
     firstBuilding: { ...type!, terrains: ['snow'] },
     minDistanceBetweenCities: 60,
+    people: 10,
+    startingStock: { food: 0, wood: 0 },
     minGapBetweenBuildings: 1,
     maxGapBetweenBuildings: 3,
   };
   assert.throws(() => new Cities(map, [type!], rules), /map2\/starts\.json: "townCenter" does not fit at .* wrongTerrain/);
   assert.throws(() => new Cities(map, [{ ...type!, terrains: ['valey'] }], rules), /unknown terrain "valey"/);
+  assert.throws(() => new Cities(map, [{ ...type!, cost: { gold: 1 } }], rules), /"townCenter" has the resource "gold"/);
 });
 
 test('a start where somebody has built is not used', async () => {

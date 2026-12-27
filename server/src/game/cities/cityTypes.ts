@@ -1,5 +1,25 @@
 import type { MapPlace } from '../map/mapTypes.ts';
 
+/** How much there is of each resource, by its id. The ids are the ones of `startingStock` in `rules/cities.json`. */
+export type Amounts = Record<string, number>;
+
+/** What people do in a building. */
+export interface Work {
+  /** Id of the resource that it adds to the stock of the city. */
+  produces: string;
+  maxWorkers: number;
+  perMinuteWithOneWorker: number;
+  /** With 1, all workers add the same. The smaller it is, the less each extra worker adds. */
+  workerExponent: number;
+  /** Only in buildings that take a resource from the map around them. They need one tile of it for each worker. */
+  gathers?: {
+    /** Id of a resource of the map. */
+    mapResource: string;
+    /** Tiles from its edges, also diagonally. */
+    reach: number;
+  };
+}
+
 /** A kind of building, as `rules/buildings.json` describes it. */
 export interface BuildingType {
   id: string;
@@ -11,6 +31,17 @@ export interface BuildingType {
   terrains: string[];
   /** Real seconds that it takes to build. */
   buildSeconds: number;
+  /** What the city pays when it starts to build it. */
+  cost: Amounts;
+  /** What the city can keep thanks to it. */
+  storage: Amounts;
+  /** Only in buildings where people work. */
+  work?: Work;
+  /**
+   * Only in buildings that can stand away from the others: tiles from the center of the city to their middle.
+   * The city does not grow from them.
+   */
+  maxDistanceFromCenter?: number;
 }
 
 /** How far a new building has to be from the others, in free tiles between their edges, also diagonally. */
@@ -27,6 +58,10 @@ export interface CityRules extends GapRules {
   firstBuilding: BuildingType;
   /** Tiles between the center of a new city and the center of any other. */
   minDistanceBetweenCities: number;
+  /** Everybody who lives in a city. For now, it does not change. */
+  people: number;
+  /** What a new city has. It also decides which resources exist. */
+  startingStock: Amounts;
 }
 
 /** Where a building stands: the tile of its corner with the lowest x and y, and its direction. */
@@ -54,6 +89,36 @@ export interface City extends MapPlace {
   buildings: Building[];
 }
 
+/** The people and the resources of a city. Only its player can see them. */
+export interface CityEconomy {
+  people: number;
+  /** The ones without work. */
+  freePeople: number;
+  stock: StockItem[];
+  /** The finished buildings where people can work. */
+  workplaces: Workplace[];
+  /** Until the next building is finished, which changes the rest, or `null` if none is under construction. */
+  secondsToNextChange: number | null;
+}
+
+export interface StockItem {
+  /** Id of the resource. */
+  resource: string;
+  amount: number;
+  capacity: number;
+  /** While there is room for it. */
+  perMinute: number;
+}
+
+export interface Workplace {
+  buildingId: string;
+  /** Id of the resource. */
+  produces: string;
+  workers: number;
+  maxWorkers: number;
+  perMinute: number;
+}
+
 export interface CitiesSummary {
   buildingTypes: BuildingType[];
   gapRules: GapRules;
@@ -63,6 +128,23 @@ export interface CitiesSummary {
 }
 
 /** Why a building cannot stand on a spot. */
-export type SpotProblem = 'outsideMap' | 'wrongTerrain' | 'resourceInTheWay' | 'tooClose' | 'tooFar';
+export type SpotProblem =
+  | 'outsideMap'
+  | 'wrongTerrain'
+  | 'resourceInTheWay'
+  | 'nothingToGather'
+  | 'tooClose'
+  | 'tooFar'
+  | 'tooFarFromCenter';
 
-export type CityProblem = 'worldFull' | 'noCity' | 'cannotBuildType' | 'buildingNotFound' | 'cannotDemolish' | SpotProblem;
+export type CityProblem =
+  | 'worldFull'
+  | 'noCity'
+  | 'cannotBuildType'
+  | 'notEnoughResources'
+  | 'buildingNotFound'
+  | 'cannotDemolish'
+  | 'cannotWorkThere'
+  | 'tooManyWorkers'
+  | 'notEnoughPeople'
+  | SpotProblem;

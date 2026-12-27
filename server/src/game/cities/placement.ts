@@ -43,15 +43,31 @@ export function findGroundProblem(
   return undefined;
 }
 
-/** Whether a building is too close to any other, or too far from the ones of its own city. */
+/**
+ * Whether a building is too close to any other, or too far from its city. `nearby` are the buildings
+ * that the city grows from, and `others` all the rest of the map.
+ */
 export function findGapProblem(
   rules: GapRules,
+  type: BuildingType,
   building: Footprint,
-  ownBuildings: Footprint[],
-  otherBuildings: Footprint[],
+  cityCenter: MapPlace,
+  nearby: Footprint[],
+  others: Footprint[],
 ): SpotProblem | undefined {
   const isTooClose = (other: Footprint) => measureGap(building, other) < rules.minGapBetweenBuildings;
-  if (ownBuildings.some(isTooClose) || otherBuildings.some(isTooClose)) return 'tooClose';
-  const isNear = ownBuildings.some((own) => measureGap(building, own) <= rules.maxGapBetweenBuildings);
+  if (nearby.some(isTooClose) || others.some(isTooClose)) return 'tooClose';
+  if (type.maxDistanceFromCenter !== undefined) {
+    const x = building.x + building.width / 2;
+    const y = building.y + building.height / 2;
+    const distance = Math.hypot(x - cityCenter.x, y - cityCenter.y);
+    return distance > type.maxDistanceFromCenter ? 'tooFarFromCenter' : undefined;
+  }
+  const isNear = nearby.some((other) => measureGap(building, other) <= rules.maxGapBetweenBuildings);
   return isNear ? undefined : 'tooFar';
+}
+
+/** Whether the city grows from a building of this type. */
+export function extendsCity({ maxDistanceFromCenter }: BuildingType): boolean {
+  return maxDistanceFromCenter === undefined;
 }

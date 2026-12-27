@@ -22,6 +22,7 @@ export function PlacementBar({ placement, problem, onTurn, onConfirm, onCancel }
             BUILDING_PROBLEMS[problem]
           ) : (
             <>
+              {placement.workerLimit !== undefined && `Workers: up to ${placement.workerLimit}. `}
               <span className="for-mouse">Click to build it here</span>
               <span className="for-touch">Tap a place, and then ✓</span>
             </>

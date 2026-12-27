@@ -50,6 +50,8 @@ Then open http://localhost:5173 and create an account. Controls of the map:
 - Go back to your city with the house, or with the key H.
 - Open the buildings with their button at the bottom, or with the key B. Choose one, move it over the map and click to build it.
   On a touch screen, tap the place and then ✓. Turn it with ⟳ or with the key R, and cancel with × or with Escape.
+- Put people to work in a farm or a lumber camp with − and +, in the panel that opens when you tap it. The bar at the top
+  says what your city has, what it makes per minute and how many people are free.
 - Demolish a building of yours, or cancel its construction, from the panel that opens when you tap it.
 - Tap the minimap to go to that place. Its white frame is what the screen shows.
 
@@ -65,6 +67,8 @@ for example `MAP_ID=map2 npm run dev`. Settings can also be written in `server/.
 | `PUT /api/cities/mine` | Gives the player their city the first time. After that, it changes nothing |
 | `POST /api/cities/mine/buildings` | Starts a building: `{ "type": "house", "x": 140, "y": 88, "turn": 0 }`. Answers with it, or with the problem |
 | `DELETE /api/cities/mine/buildings/:buildingId` | Demolishes a building, or cancels its construction. The center of the city stays |
+| `GET /api/cities/mine/economy` | People, food, wood and workplaces of the city of the player. Nobody else can see them |
+| `PUT /api/cities/mine/buildings/:buildingId/workers` | Changes how many people work in a building: `{ "workers": 3 }`. Answers with the new economy, or with the problem |
 | `GET /api/cities` | The types of buildings, and every city with its owner and its buildings |
 | `GET /api/map` | Name, size, terrains, passabilities and resources of the map |
 | `GET /api/map/overview` | Terrain and passability of the whole map, reduced to 256 tiles per side at most |
@@ -98,7 +102,7 @@ server/
     game/          Rules and state of the game. Knows nothing about connections
       map/
       players/     Who each person is inside the world
-      cities/      Where cities appear, and their buildings
+      cities/      Where cities appear, their buildings, their people and what they make
       files/       Reads the JSON files that prepare the game
     users/         Accounts, passwords and sessions
     database/      Opens the database
@@ -194,12 +198,22 @@ The numbers of the game are in `server/rules/`. Change them and restart the serv
 
 | File | Contents |
 |---|---|
-| `buildings.json` | Types of buildings: size in tiles, terrains where they can stand, `buildSeconds` in real time, and whether players can build them (`buildable`) |
-| `cities.json` | `firstBuilding`, which every city has from the beginning, and `minDistanceBetweenCities`, in tiles between centers. `minGapBetweenBuildings` and `maxGapBetweenBuildings`, in free tiles between edges |
+| `buildings.json` | Types of buildings: size in tiles, terrains where they can stand, `buildSeconds` in real time, and whether players can build them (`buildable`). Optional: `cost`, `storage`, `work` and `maxDistanceFromCenter` |
+| `cities.json` | `firstBuilding`, `people` and `startingStock`, which every city has from the beginning, and `minDistanceBetweenCities`, in tiles between centers. `minGapBetweenBuildings` and `maxGapBetweenBuildings`, in free tiles between edges |
 
 - A player gets their city the first time they enter the game, in one of the free starts, by chance. A start is
   free if every city is at least `minDistanceBetweenCities` away and nobody has built there. If none is free, the player can only look around.
 - Changes do not move the cities that already exist, nor the end of a construction that has already started.
 - A building needs `minGapBetweenBuildings` free tiles to any other, and `maxGapBetweenBuildings` at most to one of the same city.
+- `cost` is what the city pays when it starts to build, and `storage` is what it can keep once the building is finished.
+  Their resources are the ones of `startingStock`.
+- `work` says what people do in a building. It makes `perMinuteWithOneWorker` × workers ^ `workerExponent` per minute:
+  with 3 and 0.85, one person makes 3, four make 9.7 and eight make 17.6. With an exponent of 1, all of them add the same.
+- `gathers`, inside `work`, is for buildings that need a resource of the map: one tile of it for each worker, at `reach`
+  free tiles at most, on the terrains where the building can stand. For now, what is gathered does not run out.
+- A building with `maxDistanceFromCenter` can stand away from the others, at that many tiles from the center of the city.
+  The city does not grow from it.
+- After changing these numbers, what a city makes is calculated with the new ones since the last time that the player built,
+  demolished or moved workers.
 - A new type of building also needs a model, in `web/src/map/buildingModels.ts`, and a name, in `web/src/ui/buildingTexts.ts`.
   Without a model, it is not drawn.

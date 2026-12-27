@@ -1,22 +1,27 @@
 import { useEffect, useState } from 'react';
-import { type BuildingType, demolish, getCityProblem } from '../api/cityApi.ts';
+import { type BuildingType, type CityEconomy, demolish, getCityProblem } from '../api/cityApi.ts';
 import type { PlacedBuilding } from '../map/CityModels.ts';
 import { BUILDING_PROBLEMS, buildingName } from './buildingTexts.ts';
 import { formatDuration } from './formatDuration.ts';
+import { WorkerControls } from './WorkerControls.tsx';
 
 export interface BuildingPanelProps extends PlacedBuilding {
   buildingTypes: BuildingType[];
   /** Whether the player owns it and it can be demolished. */
   canDemolish: boolean;
+  /** The one of the player who is looking, who may not own this building. */
+  economy: CityEconomy | undefined;
+  onEconomyChange: (economy: CityEconomy) => void;
   onDemolished: () => void;
   onClose: () => void;
 }
 
 /** What the player can see about the selected building. */
 export function BuildingPanel(props: BuildingPanelProps) {
-  const { building, city, buildingTypes, canDemolish, onDemolished, onClose } = props;
+  const { building, city, buildingTypes, canDemolish, economy, onEconomyChange, onDemolished, onClose } = props;
   const secondsLeft = useSecondsUntil(building.finishesAt);
   const type = buildingTypes.find(({ id }) => id === building.type);
+  const workplace = economy?.workplaces.find(({ buildingId }) => buildingId === building.id);
   return (
     <section className="selection-panel" aria-label="Selected building">
       <button type="button" className="close" aria-label="Close" onClick={onClose}>
@@ -28,6 +33,14 @@ export function BuildingPanel(props: BuildingPanelProps) {
           <p>Under construction: {formatDuration(secondsLeft)} left</p>
           <progress aria-label="Construction" max={type.buildSeconds} value={type.buildSeconds - secondsLeft} />
         </>
+      )}
+      {economy && workplace && type?.work && (
+        <WorkerControls
+          workplace={workplace}
+          economy={economy}
+          typeMaxWorkers={type.work.maxWorkers}
+          onEconomyChange={onEconomyChange}
+        />
       )}
       <p>City of {city.playerName}</p>
       <p>

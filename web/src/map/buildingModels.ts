@@ -20,6 +20,9 @@ const FOUNDATION_DEPTH = 1.5;
 const EARTH = '#8a5a3a';
 const IRON = '#4a4c58';
 const HAY = '#e8bd55';
+const BARK = '#7a4b2c';
+const CUT_WOOD = '#ecc58c';
+const MOSS_TILES = '#6f9150';
 
 /** The model of each type of building, by its id in `rules/buildings.json`. They look to positive z. */
 const MODELS: Record<string, () => THREE.BufferGeometry> = {
@@ -27,6 +30,7 @@ const MODELS: Record<string, () => THREE.BufferGeometry> = {
   house: createHouse,
   workshop: createWorkshop,
   farm: createFarm,
+  lumberCamp: createLumberCamp,
   watchtower: createWatchtower,
 };
 
@@ -270,6 +274,73 @@ function createFarm(): THREE.BufferGeometry {
   model.box(-1.5, 0.08, 0.26, [0.5, 0.36], 0.34, HAY, [0.46, 0.33]);
   model.box(-1.02, 0.08, 0.28, [0.4, 0.34], 0.3, shade(HAY, 0.92), [0.37, 0.31]);
   return model.build();
+}
+
+/** An open shed next to its piles of logs, on 3 x 3 tiles. */
+function createLumberCamp(): THREE.BufferGeometry {
+  const model = new ModelBuilder();
+  model.box(0, -FOUNDATION_DEPTH, 0, [2.9, 2.9], FOUNDATION_DEPTH + 0.08, '#a07a4c', [2.8, 2.8]);
+
+  // The shed: boards behind and on the sides, and open in front.
+  model.at(-0.45, 0.08, -0.62, () => {
+    const width = 1.7;
+    const depth = 1.25;
+    const height = 1.25;
+    for (const x of [-1, 0, 1]) {
+      for (const z of [-1, 1]) {
+        if (x === 0 && z === 1) continue;
+        model.box((x * width) / 2, 0, (z * depth) / 2, [0.17, 0.17], height, WOOD, [0.14, 0.14]);
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const y = 0.06 + i * 0.27;
+      model.box(0, y, -depth / 2, [width, 0.08], 0.24, shade('#a5713f', 0.85 + randomAt(i, 0, 97) * 0.35));
+      if (i > 1) continue;
+      for (const side of [-1, 1]) {
+        const color = shade('#a5713f', 0.85 + randomAt(i, side, 98) * 0.35);
+        model.box((side * width) / 2, y, 0, [0.08, depth], 0.24, color);
+      }
+    }
+    model.box(0, height - 0.12, depth / 2, [width + 0.2, 0.12], 0.13, WOOD);
+    model.at(0, height, 0, () => addGableRoof(model, width, depth, 0.95, MOSS_TILES));
+    // Boards already cut, under the roof.
+    for (let i = 0; i < 5; i++) {
+      model.box(-0.3, i * 0.11, -0.12, [0.9 - (i % 2) * 0.08, 0.6], 0.09, shade('#dcae6e', 0.9 + randomAt(i, 1, 99) * 0.2));
+    }
+  });
+
+  // Two piles of logs, with their ends to the front.
+  model.at(0.95, 0.08, -0.5, () => addLogs(model, 1.7, 3));
+  model.at(0.72, 0.08, 0.95, () => addLogs(model, 0.8, 2), Math.PI / 2);
+
+  // A stump with an axe in it.
+  model.at(-0.75, 0.08, 0.85, () => {
+    model.box(0, 0, 0, [0.48, 0.48], 0.32, BARK, [0.4, 0.4]);
+    model.box(0, 0.32, 0, [0.36, 0.36], 0.03, CUT_WOOD);
+    model.at(0.02, 0.36, 0, () => {
+      model.box(0, 0, 0, [0.07, 0.07], 0.62, '#c99a5e');
+      model.box(-0.09, 0, 0, [0.28, 0.09], 0.2, IRON, [0.2, 0.09]);
+    }, 0.5, -0.45);
+  });
+  return model.build();
+}
+
+/** Logs along the z axis, with one less in each row than in the one below. */
+function addLogs(model: ModelBuilder, length: number, rows: number): void {
+  const SIZE = 0.3;
+  for (let row = 0; row < rows; row++) {
+    for (let i = 0; i < rows - row; i++) {
+      const x = (i - (rows - row - 1) / 2) * SIZE * 1.04;
+      const chance = randomAt(i, row, 100);
+      const reach = length * (0.92 + chance * 0.08);
+      model.at(x, row * SIZE * 0.86, (chance - 0.5) * 0.12, () => {
+        // Two boxes make each log rounder: one is wide and the other one is tall.
+        model.box(0, SIZE * 0.2, 0, [SIZE, reach], SIZE * 0.6, shade(BARK, 0.85 + chance * 0.35));
+        model.box(0, 0, 0, [SIZE * 0.64, reach], SIZE, shade(BARK, 0.85 + chance * 0.35));
+        model.box(0, SIZE * 0.2, 0, [SIZE * 0.66, reach + 0.03], SIZE * 0.6, CUT_WOOD);
+      });
+    }
+  }
 }
 
 /** A stone tower with a covered platform, on 2 x 2 tiles. */

@@ -1,6 +1,6 @@
 import { GameFileError } from '../files/GameFileError.ts';
-import { asBoolean, asList, asObject, asString, asWholeNumber, readJson } from '../files/jsonFile.ts';
-import type { BuildingType, CityRules } from './cityTypes.ts';
+import { asBoolean, asList, asObject, asPositiveNumber, asString, asWholeNumber, readJson } from '../files/jsonFile.ts';
+import type { Amounts, BuildingType, CityRules, Work } from './cityTypes.ts';
 
 export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
   const types = asList(await readJson(file), `${file}:`).map((item, index): BuildingType => {
@@ -8,7 +8,7 @@ export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
     const id = asString(entry.id, `${file}: "id" of entry ${index}`);
     const size = asObject(entry.size, `${file}: "size" of "${id}"`);
     const terrains = asList(entry.terrains, `${file}: "terrains" of "${id}"`);
-    return {
+    const type: BuildingType = {
       id,
       buildable: asBoolean(entry.buildable, `${file}: "buildable" of "${id}"`),
       size: {
@@ -17,7 +17,15 @@ export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
       },
       terrains: terrains.map((terrain) => asString(terrain, `${file}: "terrains" of "${id}"`)),
       buildSeconds: asWholeNumber(entry.buildSeconds, `${file}: "buildSeconds" of "${id}"`),
+      cost: readAmounts(entry.cost ?? {}, `${file}: "cost" of "${id}"`),
+      storage: readAmounts(entry.storage ?? {}, `${file}: "storage" of "${id}"`),
     };
+    if (entry.work !== undefined) type.work = readWork(entry.work, `${file}: "work" of "${id}"`);
+    if (entry.maxDistanceFromCenter !== undefined) {
+      const label = `${file}: "maxDistanceFromCenter" of "${id}"`;
+      type.maxDistanceFromCenter = asWholeNumber(entry.maxDistanceFromCenter, label, 1);
+    }
+    return type;
   });
   types.forEach(({ id }, index) => {
     if (types.findIndex((type) => type.id === id) !== index) throw new GameFileError(`${file}: "${id}" is repeated`);
@@ -34,6 +42,8 @@ export async function readCityRules(file: string, buildingTypes: BuildingType[])
   return {
     firstBuilding,
     minDistanceBetweenCities: asWholeNumber(rules.minDistanceBetweenCities, `${file}: "minDistanceBetweenCities"`, 1),
+    people: asWholeNumber(rules.people, `${file}: "people"`),
+    startingStock: readAmounts(rules.startingStock, `${file}: "startingStock"`),
     minGapBetweenBuildings,
     // With a smaller number, no place would be good.
     maxGapBetweenBuildings: asWholeNumber(
@@ -42,4 +52,27 @@ export async function readCityRules(file: string, buildingTypes: BuildingType[])
       minGapBetweenBuildings,
     ),
   };
+}
+
+function readAmounts(value: unknown, label: string): Amounts {
+  const entries = Object.entries(asObject(value, label));
+  return Object.fromEntries(entries.map(([resource, amount]) => [resource, asWholeNumber(amount, `${label}, "${resource}",`)]));
+}
+
+function readWork(value: unknown, label: string): Work {
+  const entry = asObject(value, label);
+  const work: Work = {
+    produces: asString(entry.produces, `${label}, "produces",`),
+    maxWorkers: asWholeNumber(entry.maxWorkers, `${label}, "maxWorkers",`, 1),
+    perMinuteWithOneWorker: asPositiveNumber(entry.perMinuteWithOneWorker, `${label}, "perMinuteWithOneWorker",`),
+    workerExponent: asPositiveNumber(entry.workerExponent, `${label}, "workerExponent",`),
+  };
+  if (entry.gathers !== undefined) {
+    const gathers = asObject(entry.gathers, `${label}, "gathers",`);
+    work.gathers = {
+      mapResource: asString(gathers.mapResource, `${label}, "mapResource",`),
+      reach: asWholeNumber(gathers.reach, `${label}, "reach",`, 1),
+    };
+  }
+  return work;
 }

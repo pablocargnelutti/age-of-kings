@@ -56,7 +56,7 @@ server/
     game/            Reglas y estado del juego
       map/
       players/       Quién es cada uno dentro del mundo
-      cities/        Dónde aparecen las ciudades, y sus edificios
+      cities/        Dónde aparecen las ciudades, sus edificios, su gente y lo que producen
       files/         Lee los JSON que preparan el juego
     users/           Cuentas, contraseñas y sesiones
     database/        Abre la base de datos
@@ -122,6 +122,19 @@ La **cuenta** es quién eres: email y contraseña. El **jugador** es quién eres
 - **La vereda no se guarda ni pasa por el server.** Es solo dibujo: el web la calcula a partir de los edificios, en `web/src/map/paving.ts`.
 - **Una ciudad pertenece a un mapa.** Si el server cambia de mapa, cada jugador recibe otra ciudad, y las anteriores quedan guardadas.
 
+### Personas y producción
+
+**En uso.** Las reglas las aceptó Pablo; la forma de programarlas la eligió Claude.
+
+- **Nada se ejecuta cada minuto.** La ciudad guarda cuánto tenía y a qué hora. `production.ts` calcula lo que tiene ahora cuando alguien pregunta, y por eso se produce también con el juego cerrado o el server apagado.
+- **Antes de cambiar algo que afecta la producción se guarda lo producido hasta ese momento**, con `saveStock`. Hoy pasa al construir, al demoler y al asignar gente. Lo nuevo que la cambie tiene que hacer lo mismo.
+- **Un edificio en construcción no produce ni guarda.** El cálculo separa el tiempo de antes y de después de que se termina.
+- **Cada cambio bloquea la fila de su ciudad**, para que dos pedidos a la vez no gasten la misma madera ni usen a la misma persona.
+- **La gente no se guarda una por una.** Cada edificio guarda cuántos trabajan en él; los libres son el resto.
+- **Los recursos que existen son los de `startingStock`**, en `cities.json`. Son otra lista que la de `maps/resources.json`, que dice qué hay en el mapa.
+- **Solo el dueño ve su economía.** Va en `GET /api/cities/mine/economy`, aparte de `GET /api/cities`, que ven todos.
+- **El web cuenta solo los segundos.** El server envía la cantidad, la producción y la capacidad, y el web suma. Vuelve a preguntar cuando se termina un edificio.
+
 ### Los archivos de configuración
 
 Que las configuraciones estén en archivos fáciles de cambiar está **decidido**. Las carpetas están **en uso**.
@@ -174,7 +187,7 @@ Todo esto está **en uso**.
 
 - **`ui/` y `map/` se hablan por un solo lugar.** `App.tsx` espera a que estén listos el relieve y las pinceladas; después, `MapView.tsx` crea `MapScene` y le pasa funciones para enterarse de lo que ocurre, como `onConnectionChange`. Lo nuevo que el mapa tenga que avisar a los menús va por el mismo camino.
 - **Cada opción del juego es un botón del HUD.** Para sumar una, como investigación o comercio, se escribe su popup en `ui/hud/` y se agrega a `hudOptions.tsx`. Solo entran las que ya funcionan (**decidido**).
-- **Algunas reglas se repiten en el web para responder al instante.** `placementRules.ts` pinta el edificio en verde o en rojo mientras se mueve. Si cambia la regla en `game/cities/placement.ts`, se cambia ahí también. El server siempre la comprueba de nuevo.
+- **Algunas reglas se repiten en el web para responder al instante.** `placementRules.ts` pinta el edificio en verde o en rojo mientras se mueve. Si cambia la regla en `game/cities/placement.ts` o en `production.ts`, se cambia ahí también. El server siempre la comprueba de nuevo.
 - **Todo pedido del juego usa `requestAsPlayer`, de `api/http.ts`.** Si la sesión terminó, avisa a `App.tsx` y vuelve la pantalla para entrar.
 - **El server dice qué salió mal con un código, como `nameTaken`, y `ui/` pone el texto.**
 - **Los tipos de los datos se escriben una vez, en el server.** `api/` los importa y los reparte al resto del web. Si el server cambia un dato, `npm run typecheck` señala qué se rompió en el web. Del server se importan solo tipos, nunca código que se ejecute.
@@ -214,7 +227,7 @@ No frena nada de lo que ya funciona. Cada punto se decide cuando haga falta y se
 | Tema | Cuándo hará falta |
 |---|---|
 | Cómo avisa el server al web sin que este pregunte, por ejemplo de un ataque. Iría en `connections/`, al lado de `http/` | Al programar lo primero que cambie solo en pantalla |
-| Cómo avanza el tiempo en lo que no es una construcción, como un viaje o la producción | Al programar lo primero de eso |
+| Cómo avanza el tiempo en lo que ocurre a una hora, como la llegada de un viaje | Al programar lo primero de eso |
 | Confirmar el email y recuperar la contraseña por correo. Hace falta un servicio de envío | Antes de publicar el juego |
 | Dónde se publica, con HTTPS y copias de la base de datos | Antes de publicar el juego |
 | Cómo se entera el web de una ciudad o un edificio nuevo de otro jugador sin recargar la página | Al resolver cómo avisa el server |

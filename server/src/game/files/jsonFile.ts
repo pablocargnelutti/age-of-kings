@@ -27,6 +27,11 @@ export function asNumber(value: unknown, label: string): number {
   return value;
 }
 
+export function asPositiveNumber(value: unknown, label: string): number {
+  if (typeof value !== 'number' || value <= 0) throw new GameFileError(`${label} must be a number greater than 0`);
+  return value;
+}
+
 /** For example, a number of tiles. */
 export function asWholeNumber(value: unknown, label: string, min = 0): number {
   if (!Number.isInteger(value) || (value as number) < min) {
