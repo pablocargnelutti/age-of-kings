@@ -16,12 +16,13 @@ export function createGround(
   assets: MapAssets,
   data: GroundData,
   chunk: { width: number; height: number },
+  toSun: THREE.Vector3,
 ): Ground {
   const { left, top } = data.shape;
   const area = new THREE.Vector4(left, top, chunk.width, chunk.height);
   const shapeTexture = createTexture(data.shapeTexels);
   const coverTexture = createTexture(data.coverTexels);
-  const material = createGroundMaterial(assets, { shape: shapeTexture, cover: coverTexture }, area);
+  const material = createGroundMaterial(assets, { shape: shapeTexture, cover: coverTexture }, area, toSun);
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(data.mesh.positions, 3));

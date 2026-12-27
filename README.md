@@ -71,7 +71,7 @@ web/
   src/
     main.tsx       Starts the page
     api/           Requests to the server
-    assets/        Photos, relief and models. CREDITS.md says where they come from
+    assets/        Downloaded files. CREDITS.md says where they come from
     map/           The 3D map, with three.js. Knows nothing about React
     ui/            The interface, with React
   test/
@@ -82,15 +82,19 @@ The browser asks only for the chunks around the view.
 The ground of each chunk is calculated in a web worker (`ground.worker.ts`), so the map keeps moving meanwhile.
 A frame is drawn only when something changed. Add `?fps` to the address of the page to see how smooth it is.
 
+The game has a stylized look: big, slightly exaggerated shapes, bright colors and textures that seem painted.
 Files that decide how the map looks, in `web/src/map/`:
 
 | File | What it decides |
 |---|---|
-| `GroundShape.ts` | Shape of the ground: hills, and real mountain relief on the `mountain` tiles |
-| `groundMaterial.ts` | Where there is grass, bare earth, rock, snow or sand, and how they mix |
-| `Water.ts` | Waves, depth and foam |
+| `GroundShape.ts` | Shape of the ground: hills, and mountains on the `mountain` tiles |
+| `MountainRelief.ts` | The relief of real mountains, carved in big planes |
+| `brushTextures.ts` | Brush strokes that give everything its painted look |
+| `groundMaterial.ts` | Colors of the ground, and where there is grass, bare earth, rock, snow or sand |
+| `Water.ts` | Colors of the water, its net of light and its foam |
 | `Sun.ts` | Sunlight and shadows |
-| `resourceMeshes.ts` | Trees and rocks |
+| `resourceMeshes.ts` | Where trees and rocks go, and their material |
+| `natureModels.ts` | Shape and colors of trees and rocks |
 
 The ground follows `passability.png`, so what players see is what they can cross. At the center of each tile:
 

@@ -49,7 +49,7 @@ export interface GroundShapeData {
 
 /**
  * The shape of the ground of one chunk. It smooths the elevation of the tiles and raises real
- * mountains on the mountain tiles. The rules of the game use the tiles, and the ground follows them:
+ * mountains, carved in big planes, on the mountain tiles. The rules of the game use the tiles, and the ground follows them:
  * at the center of each tile, there is water if ships can cross it, there is dry and gentle ground if
  * only people can, and there is mountain if nobody can.
  */
@@ -112,7 +112,8 @@ export class GroundShape {
           smoothstep(0.45, 0.9, blocked.at(wanderX, wanderY)) *
           away;
         const height =
-          base * (1 - climb * (1 - BASE_IN_MOUNTAINS)) + climb * relief.at(x, y) * RELIEF_HEIGHT;
+          base * (1 - climb * (1 - BASE_IN_MOUNTAINS)) +
+          (climb > 0 ? climb * relief.carvedAt(x, y) * RELIEF_HEIGHT : 0);
         heights[index++] = shapeShore(height, water.at(wanderX, wanderY));
       }
     }
