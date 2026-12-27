@@ -4,6 +4,10 @@ import type { GameMap } from '../map/GameMap.ts';
 import type { MapPlace } from '../map/mapTypes.ts';
 import { findPlayerNames } from '../players/players.ts';
 import type { Player } from '../players/playerTypes.ts';
+import { findEffects } from '../research/effects.ts';
+import { cancelResearch, findPlayerResearch, savePlayerResearch } from '../research/playerResearch.ts';
+import type { PlayerResearch, ResearchType, TimedEffect } from '../research/researchTypes.ts';
+import { checkResearch } from './checkResearch.ts';
 import type {
   Amounts,
   Building,
@@ -15,7 +19,9 @@ import type {
   CityProblem,
   CityRules,
   ResourceType,
+  StudyPlace,
 } from './cityTypes.ts';
+import { improveBuilding } from './improveBuilding.ts';
 import {
   extendsCity,
   findGapProblem,
@@ -37,7 +43,7 @@ import {
 /** Any number, as long as nothing else in the game uses it to lock the database. */
 const LAND_LOCK = 1;
 
-const BUILDING_FIELDS = { id: true, type: true, x: true, y: true, turn: true, finishedAt: true } as const;
+const BUILDING_FIELDS = { id: true, type: true, x: true, y: true, turn: true, createdAt: true, finishedAt: true } as const;
 
 /** The city of a player at a moment, with its stock already counted. */
 interface OwnCity extends MapPlace {
@@ -46,6 +52,9 @@ interface OwnCity extends MapPlace {
   /** The moment that `stock` is from. */
   countedAt: Date;
   buildings: OwnBuilding[];
+  /** What its player has studied, also what is not finished yet. */
+  research: PlayerResearch[];
+  effects: TimedEffect[];
 }
 
 interface OwnBuilding extends StockBuilding {
@@ -76,13 +85,24 @@ export class Cities {
   private readonly buildingTypes: BuildingType[];
   private readonly resources: ResourceType[];
   private readonly rules: CityRules;
+  private readonly researchTypes: ResearchType[];
 
-  /** Fails if a building names an unknown terrain or resource, or if the first one does not fit in a start of the map. */
-  constructor(map: GameMap, buildingTypes: BuildingType[], resources: ResourceType[], rules: CityRules) {
+  /**
+   * Fails if a building or a research names something unknown, if one of them can never be reached,
+   * or if the first building does not fit in a start of the map.
+   */
+  constructor(
+    map: GameMap,
+    buildingTypes: BuildingType[],
+    resources: ResourceType[],
+    rules: CityRules,
+    researchTypes: ResearchType[],
+  ) {
     this.map = map;
     this.buildingTypes = buildingTypes;
     this.resources = resources;
     this.rules = rules;
+    this.researchTypes = researchTypes;
 
     const terrainIds = map.getSummary().terrains.map(({ id }) => id);
     for (const { id, terrains } of buildingTypes) {
@@ -90,6 +110,7 @@ export class Cities {
       if (unknown) throw new GameFileError(`buildings.json: "terrains" of "${id}" has the unknown terrain "${unknown}"`);
     }
     this.checkResources();
+    checkResearch(researchTypes, buildingTypes, resources, rules.firstBuilding);
     for (const start of map.starts) {
       const type = rules.firstBuilding;
       const found = findGroundProblem(map, type, placeAround(start, type));
@@ -126,6 +147,7 @@ export class Cities {
     const { minGapBetweenBuildings, maxGapBetweenBuildings, firstBuilding } = this.rules;
     return {
       buildingTypes: this.buildingTypes,
+      researchTypes: this.researchTypes,
       resources: this.resources,
       gapRules: { minGapBetweenBuildings, maxGapBetweenBuildings },
       firstBuilding: firstBuilding.id,
@@ -174,6 +196,7 @@ export class Cities {
     return database.$transaction(async (transaction) => {
       await waitForTurn(transaction);
       const city = await this.openCity(transaction, player, now);
+      if (!isResearched(type.requires, city, now)) throw new CityError('researchMissing');
 
       const buildings = await this.findFootprints(transaction);
       const isNearby = (other: PlacedFootprint) => other.cityId === city.id && extendsCity(other.type);
@@ -182,14 +205,12 @@ export class Cities {
       const problem = findGapProblem(this.rules, type, getFootprint(type, request), city, nearby, others);
       if (problem) throw new CityError(problem);
 
-      for (const [resource, price] of Object.entries(type.cost)) {
-        if (city.stock[resource]! < price) throw new CityError('notEnoughResources');
-        city.stock[resource]! -= price;
-      }
+      const { cost, buildSeconds } = improveBuilding(type, city.effects, now);
+      pay(city, cost);
       await saveStock(transaction, city);
 
       const { x, y, turn } = request;
-      const finishedAt = new Date(now.getTime() + type.buildSeconds * 1000);
+      const finishedAt = new Date(now.getTime() + buildSeconds * 1000);
       const building = await transaction.building.create({
         data: { cityId: city.id, type: type.id, x, y, turn, createdAt: now, finishedAt },
         select: BUILDING_FIELDS,
@@ -201,6 +222,7 @@ export class Cities {
   /**
    * Removes a building of a player, also while it is under construction. The others stay, even if they
    * are now far from the rest: the distance only matters when building. Its workers are free again.
+   * What was being studied there is lost, but not what the player already knows.
    */
   async demolish(database: PrismaClient, player: Player, buildingId: string, now = new Date()): Promise<void> {
     await database.$transaction(async (transaction) => {
@@ -211,6 +233,7 @@ export class Cities {
       if (found.type === this.rules.firstBuilding.id) throw new CityError('cannotDemolish');
       // What it made until now stays in the city.
       await saveStock(transaction, city);
+      await cancelResearch(transaction, buildingId, now);
       await transaction.building.delete({ where: building });
     });
   }
@@ -235,7 +258,7 @@ export class Cities {
       if (!building.type.work || building.finishedAt > now) throw new CityError('cannotWorkThere');
       if (workers > building.workerLimit) throw new CityError('tooManyWorkers');
       // Taking people out is always possible, even if the rules now give fewer people to the city.
-      if (workers > building.workers + this.countFreePeople(city)) throw new CityError('notEnoughPeople');
+      if (workers > building.workers + this.countFreePeople(city, now)) throw new CityError('notEnoughPeople');
 
       // Until now, the ones who made the stock were the workers of before.
       await saveStock(transaction, city);
@@ -245,10 +268,48 @@ export class Cities {
     });
   }
 
+  /** Starts to study something in a building. It is finished when its time passes, like a construction. */
+  async startResearch(
+    database: PrismaClient,
+    player: Player,
+    buildingId: string,
+    researchId: string,
+    now = new Date(),
+  ): Promise<CityEconomy> {
+    const type = this.researchTypes.find(({ id }) => id === researchId);
+    return database.$transaction(async (transaction) => {
+      const city = await this.openCity(transaction, player, now);
+      const building = city.buildings.find(({ id }) => id === buildingId);
+      if (!building) throw new CityError('buildingNotFound');
+      if (type?.studiedAt !== building.type.id || building.finishedAt > now) throw new CityError('cannotStudyThere');
+      if (city.research.some(({ research }) => research === researchId)) throw new CityError('alreadyResearched');
+      if (findStudy(city, buildingId, now)) throw new CityError('alreadyStudying');
+      if (!isResearched(type.requires, city, now)) throw new CityError('researchMissing');
+      if (type.researchers > this.countFreePeople(city, now)) throw new CityError('notEnoughPeople');
+
+      pay(city, type.cost);
+      await saveStock(transaction, city);
+      const finishedAt = new Date(now.getTime() + type.researchSeconds * 1000);
+      await savePlayerResearch(transaction, player, { research: type.id, buildingId, finishedAt });
+      return this.describeEconomy(await this.findCity(transaction, player, now), now);
+    });
+  }
+
+  /** Stops what is being studied in a building. What was paid does not come back. */
+  async cancelResearch(database: PrismaClient, player: Player, buildingId: string, now = new Date()): Promise<CityEconomy> {
+    return database.$transaction(async (transaction) => {
+      const city = await this.openCity(transaction, player, now);
+      if (!city.buildings.some(({ id }) => id === buildingId)) throw new CityError('buildingNotFound');
+      if (!(await cancelResearch(transaction, buildingId, now))) throw new CityError('notStudying');
+      return this.describeEconomy(await this.findCity(transaction, player, now), now);
+    });
+  }
+
   private describeEconomy(city: OwnCity, now: Date): CityEconomy {
-    const { buildings, stock } = city;
-    const workplaces = buildings.flatMap(({ id, type: { work }, workers, workerLimit, finishedAt }) =>
-      work && finishedAt <= now
+    const { buildings, stock, research, effects } = city;
+    const workplaces = buildings.flatMap(({ id, type, workers, workerLimit, finishedAt }) => {
+      const { work } = improveBuilding(type, effects, now);
+      return work && finishedAt <= now
         ? {
             buildingId: id,
             produces: work.produces,
@@ -256,26 +317,40 @@ export class Cities {
             maxWorkers: workerLimit,
             perMinute: measureProduction(work, workers),
           }
-        : [],
-    );
-    const waits = buildings.map(({ finishedAt }) => finishedAt.getTime() - now.getTime()).filter((wait) => wait > 0);
+        : [];
+    });
+    const studyPlaces = buildings.flatMap(({ id, type, finishedAt }): StudyPlace[] => {
+      if (finishedAt > now || !this.researchTypes.some(({ studiedAt }) => studiedAt === type.id)) return [];
+      const study = findStudy(city, id, now);
+      const current = study ? { research: study.research, secondsLeft: secondsUntil(study.finishedAt, now) } : null;
+      return [{ buildingId: id, buildingType: type.id, current }];
+    });
+    const waits = [...buildings, ...research].map(({ finishedAt }) => secondsUntil(finishedAt, now)).filter((wait) => wait > 0);
     return {
       people: this.rules.people,
-      freePeople: this.countFreePeople(city),
+      freePeople: this.countFreePeople(city, now),
       stock: Object.entries(stock).map(([resource, amount]) => ({
         resource,
         amount,
-        capacity: measureCapacity(resource, buildings, now),
-        perMinute: measureCityProduction(resource, buildings, now),
+        capacity: measureCapacity(resource, buildings, effects, now),
+        perMinute: measureCityProduction(resource, buildings, effects, now),
       })),
       workplaces,
-      secondsToNextChange: waits.length > 0 ? Math.min(...waits) / 1000 : null,
+      studyPlaces,
+      researched: research.filter(({ finishedAt }) => finishedAt <= now).map((known) => known.research),
+      buildingTypes: this.buildingTypes.map((type) => improveBuilding(type, effects, now)),
+      secondsToNextChange: waits.length > 0 ? Math.min(...waits) : null,
     };
   }
 
-  private countFreePeople({ buildings }: OwnCity): number {
-    const working = buildings.reduce((total, { workers }) => total + workers, 0);
-    return Math.max(0, this.rules.people - working);
+  private countFreePeople(city: OwnCity, now: Date): number {
+    let busy = 0;
+    for (const { id, workers } of city.buildings) {
+      const study = findStudy(city, id, now);
+      const researchers = this.researchTypes.find((type) => type.id === study?.research)?.researchers ?? 0;
+      busy += workers + researchers;
+    }
+    return Math.max(0, this.rules.people - busy);
   }
 
   /** Like `findCity`, for changing it: until the transaction ends, nobody else can. */
@@ -292,10 +367,12 @@ export class Cities {
     });
     if (!found) throw new CityError('noCity');
 
+    const research = await findPlayerResearch(database, player);
+    const effects = findEffects(this.researchTypes, research);
     const buildings = found.buildings.flatMap((building): OwnBuilding[] => {
       const type = this.findType(building.type);
       if (!type) return [];
-      const workerLimit = findWorkerLimit(this.map, type, getFootprint(type, building));
+      const workerLimit = findWorkerLimit(this.map, improveBuilding(type, effects, now), getFootprint(type, building));
       // The rules may have changed since they were assigned.
       const workers = Math.min(building.workers, workerLimit);
       return [{ id: building.id, type, finishedAt: building.finishedAt, workers, workerLimit }];
@@ -307,7 +384,16 @@ export class Cities {
     const { id, x, y, stockCountedAt } = found;
     // Another request that started later may have been saved first.
     const countedAt = stockCountedAt > now ? stockCountedAt : now;
-    return { id, x, y, buildings, countedAt, stock: countStock(stock, buildings, stockCountedAt, countedAt) };
+    return {
+      id,
+      x,
+      y,
+      buildings,
+      research,
+      effects,
+      countedAt,
+      stock: countStock(stock, buildings, effects, stockCountedAt, countedAt),
+    };
   }
 
   /** Fails if a building names a resource that does not exist. */
@@ -369,6 +455,24 @@ async function waitForTurn(transaction: Database): Promise<void> {
   await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${LAND_LOCK})`;
 }
 
+/** Takes a price out of the stock. It still has to be saved. */
+function pay({ stock }: OwnCity, cost: Amounts): void {
+  for (const [resource, price] of Object.entries(cost)) {
+    if (stock[resource]! < price) throw new CityError('notEnoughResources');
+    stock[resource]! -= price;
+  }
+}
+
+/** Whether the player of a city has finished all this research. */
+function isResearched(required: string[], { research }: OwnCity, now: Date): boolean {
+  return required.every((id) => research.some((known) => known.research === id && known.finishedAt <= now));
+}
+
+/** What is being studied in a building. */
+function findStudy({ research }: OwnCity, buildingId: string, now: Date): PlayerResearch | undefined {
+  return research.find((known) => known.buildingId === buildingId && known.finishedAt > now);
+}
+
 /** Saves what a city has. It has to happen before anything that changes what it makes or keeps. */
 async function saveStock(transaction: Database, { id, stock, countedAt }: OwnCity): Promise<void> {
   await transaction.city.update({ where: { id }, data: { stockCountedAt: countedAt } });
@@ -378,7 +482,17 @@ async function saveStock(transaction: Database, { id, stock, countedAt }: OwnCit
   });
 }
 
+type SavedBuilding = BuildingRequest & { id: string; createdAt: Date; finishedAt: Date };
+
 /** The time left is sent instead of the date, because the clock of the browser can be wrong. */
-function describeBuilding({ finishedAt, ...building }: BuildingRequest & { id: string; finishedAt: Date }, now: Date): Building {
-  return { ...building, secondsLeft: Math.max(0, (finishedAt.getTime() - now.getTime()) / 1000) };
+function describeBuilding({ createdAt, finishedAt, ...building }: SavedBuilding, now: Date): Building {
+  return {
+    ...building,
+    secondsLeft: secondsUntil(finishedAt, now),
+    buildSeconds: secondsUntil(finishedAt, createdAt),
+  };
+}
+
+function secondsUntil(end: Date, now: Date): number {
+  return Math.max(0, (end.getTime() - now.getTime()) / 1000);
 }

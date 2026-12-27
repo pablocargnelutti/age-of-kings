@@ -1,5 +1,7 @@
 import type { GameMap } from '../map/GameMap.ts';
+import type { TimedEffect } from '../research/researchTypes.ts';
 import type { Amounts, BuildingType, Work } from './cityTypes.ts';
+import { improveBuilding } from './improveBuilding.ts';
 import type { Footprint } from './placement.ts';
 
 const MINUTE = 60_000;
@@ -34,13 +36,18 @@ export function findWorkerLimit(map: GameMap, { work, terrains }: BuildingType, 
 }
 
 /** How much of a resource a city can keep at a moment. */
-export function measureCapacity(resource: string, buildings: StockBuilding[], at: Date): number {
-  return finishedAt(buildings, at).reduce((total, { type }) => total + (type.storage[resource] ?? 0), 0);
+export function measureCapacity(resource: string, buildings: StockBuilding[], effects: TimedEffect[], at: Date): number {
+  return findWorking(buildings, effects, at).reduce((total, { type }) => total + (type.storage[resource] ?? 0), 0);
 }
 
 /** How much of a resource a city makes per minute at a moment, while there is room for it. */
-export function measureCityProduction(resource: string, buildings: StockBuilding[], at: Date): number {
-  return finishedAt(buildings, at).reduce(
+export function measureCityProduction(
+  resource: string,
+  buildings: StockBuilding[],
+  effects: TimedEffect[],
+  at: Date,
+): number {
+  return findWorking(buildings, effects, at).reduce(
     (total, { type: { work }, workers }) =>
       work?.produces === resource ? total + measureProduction(work, workers) : total,
     0,
@@ -49,26 +56,36 @@ export function measureCityProduction(resource: string, buildings: StockBuilding
 
 /**
  * What a city has now, from what it had at `since`. Nobody has to be playing meanwhile.
- * It only works if the workers and the buildings were the same all that time, except for the ones that were finished.
+ * It only works if the workers, the buildings and the research were the same all that time, except for what was finished.
  */
-export function countStock(stock: Amounts, buildings: StockBuilding[], since: Date, now: Date): Amounts {
+export function countStock(
+  stock: Amounts,
+  buildings: StockBuilding[],
+  effects: TimedEffect[],
+  since: Date,
+  now: Date,
+): Amounts {
   const counted = { ...stock };
-  // The capacity grows when a building is finished, so the time before and after is counted apart.
-  const changes = buildings.map(({ finishedAt }) => finishedAt).filter((time) => time > since && time < now);
+  // The capacity and the production change when something is finished, so the time before and after is counted apart.
+  const ends = [...buildings.map(({ finishedAt }) => finishedAt), ...effects.map((effect) => effect.since)];
+  const changes = ends.filter((time) => time > since && time < now);
   const times = [since, ...changes.sort((a, b) => a.getTime() - b.getTime()), now];
   for (let i = 0; i + 1 < times.length; i++) {
     const start = times[i]!;
     const minutes = Math.max(0, times[i + 1]!.getTime() - start.getTime()) / MINUTE;
     for (const resource of Object.keys(counted)) {
       const before = counted[resource]!;
-      const made = before + measureCityProduction(resource, buildings, start) * minutes;
+      const made = before + measureCityProduction(resource, buildings, effects, start) * minutes;
       // What no longer fits after demolishing a building is not lost, but it does not grow either.
-      counted[resource] = Math.max(before, Math.min(made, measureCapacity(resource, buildings, start)));
+      counted[resource] = Math.max(before, Math.min(made, measureCapacity(resource, buildings, effects, start)));
     }
   }
   return counted;
 }
 
-function finishedAt(buildings: StockBuilding[], at: Date): StockBuilding[] {
-  return buildings.filter((building) => building.finishedAt <= at);
+/** The buildings that are finished at a moment, as good as they were then. */
+function findWorking(buildings: StockBuilding[], effects: TimedEffect[], at: Date): StockBuilding[] {
+  return buildings
+    .filter(({ finishedAt }) => finishedAt <= at)
+    .map((building) => ({ ...building, type: improveBuilding(building.type, effects, at) }));
 }

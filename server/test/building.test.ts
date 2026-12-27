@@ -71,7 +71,7 @@ async function assertRejected(request: BuildingRequest, problem: CityProblem, pl
 
 test('a building is under construction until its time passes', async () => {
   const built = await cities.build(database, ana, { ...house(15, 20), turn: 3 }, NOW);
-  assert.deepEqual(built, { id: built.id, type: 'house', x: 15, y: 20, turn: 3, secondsLeft: 60 });
+  assert.deepEqual(built, { id: built.id, type: 'house', x: 15, y: 20, turn: 3, secondsLeft: 60, buildSeconds: 60 });
 
   const finishAt = (date: Date) => database.building.update({ where: { id: built.id }, data: { finishedAt: date } });
   await finishAt(new Date(Date.now() + 15_000));

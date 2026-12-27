@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Building, CitiesSummary } from '../api/cityApi.ts';
+import type { Building, BuildingType, CitiesSummary } from '../api/cityApi.ts';
 import {
   fetchChunk,
   type MapOverview,
@@ -195,10 +195,10 @@ export class MapScene {
   }
 
   /** Shows a building that the player can move over the map. */
-  startPlacing(typeId: string): void {
+  startPlacing(type: BuildingType): void {
     this.clearSelection();
     const { x, y } = this.mapCamera.view();
-    this.placer.start(typeId, x, y, this.heightAt);
+    this.placer.start(type, x, y, this.heightAt);
     this.showPlacement();
     this.handlePlacementChange();
   }

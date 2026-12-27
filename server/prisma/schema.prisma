@@ -51,6 +51,7 @@ model Player {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   account   Account  @relation(fields: [accountId], references: [id])
   cities    City[]
+  research  PlayerResearch[]
 
   @@map("players")
 }
@@ -107,7 +108,28 @@ model Building {
   /// People of the city who work in it.
   workers    Int      @default(0)
   city       City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  research   PlayerResearch[]
 
   @@index([cityId])
   @@map("buildings")
+}
+
+// --- game/research/ ---
+
+/// Something that a player has studied, or is studying. It belongs to the player, not to one of their cities.
+model PlayerResearch {
+  playerId   String    @map("player_id") @db.Uuid
+  /// An id of `rules/research.json`.
+  research   String
+  /// Where it was started. What is finished stays after demolishing the building.
+  buildingId String?   @map("building_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Until then it is being studied.
+  finishedAt DateTime  @map("finished_at") @db.Timestamptz(3)
+  player     Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  building   Building? @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+
+  @@id([playerId, research])
+  @@index([buildingId])
+  @@map("player_research")
 }

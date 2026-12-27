@@ -92,6 +92,8 @@ function assertNear(actual: number, expected: number): void {
 }
 
 test('a new city has its people free and its starting stock', async () => {
+  const [center] = (await cities.getSummary(database)).cities[0]!.buildings;
+  const { buildingTypes } = await cities.getSummary(database);
   assert.deepEqual(await cities.getEconomy(database, ana, minute(5)), {
     people: 10,
     freePeople: 10,
@@ -100,6 +102,9 @@ test('a new city has its people free and its starting stock', async () => {
       { resource: 'wood', amount: 100, capacity: 200, perMinute: 0 },
     ],
     workplaces: [],
+    studyPlaces: [{ buildingId: center!.id, buildingType: 'townCenter', current: null }],
+    researched: [],
+    buildingTypes,
     secondsToNextChange: null,
   });
 });
@@ -145,6 +150,7 @@ test('counts apart the time before and after a building that makes room', () => 
     size: { x: 1, y: 1 },
     terrains: [],
     buildSeconds: 0,
+    requires: [],
     cost: {},
     storage: {},
     ...changes,
@@ -155,9 +161,9 @@ test('counts apart the time before and after a building that makes room', () => 
     { type: type({ storage: { food: 100 } }), finishedAt: minute(20), workers: 0 },
   ];
   // Full from minute 5 to 20, and then 10 per minute again.
-  assert.deepEqual(countStock({ food: 0 }, buildings, minute(0), minute(22)), { food: 70 });
+  assert.deepEqual(countStock({ food: 0 }, buildings, [], minute(0), minute(22)), { food: 70 });
   // What does not fit stays, but it does not grow.
-  assert.deepEqual(countStock({ food: 80 }, buildings, minute(0), minute(10)), { food: 80 });
+  assert.deepEqual(countStock({ food: 80 }, buildings, [], minute(0), minute(10)), { food: 80 });
 });
 
 test('rejects workers that do not fit, or that the city does not have', async () => {

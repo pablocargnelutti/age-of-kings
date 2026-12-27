@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
-import type { CitiesSummary, CityEconomy } from '../../api/cityApi.ts';
+import type { BuildingType, CitiesSummary, CityEconomy } from '../../api/cityApi.ts';
 import type { MapAssets } from '../../map/mapAssets.ts';
 
 /** What the popups of the HUD can see and do. When an option needs something else, it is added here. */
@@ -8,8 +8,10 @@ export interface HudGame {
   assets: MapAssets;
   /** `undefined` until the server answers. */
   economy: CityEconomy | undefined;
+  /** Shows what the server has just answered about the economy. */
+  updateEconomy: (economy: CityEconomy) => void;
   /** Shows a building over the map, for the player to choose its place. */
-  startPlacing: (typeId: string) => void;
+  startPlacing: (type: BuildingType) => void;
 }
 
 export interface HudPopupProps {

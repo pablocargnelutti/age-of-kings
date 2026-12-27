@@ -1,0 +1,86 @@
+[
+  {
+    "id": "townCenter",
+    "name": "Town center",
+    "model": "townCenter",
+    "buildable": false,
+    "size": { "x": 4, "y": 4 },
+    "terrains": ["valley", "snow"],
+    "buildSeconds": 0,
+    "storage": { "food": 200, "wood": 200 }
+  },
+  {
+    "id": "house",
+    "name": "House",
+    "model": "house",
+    "buildable": true,
+    "size": { "x": 2, "y": 2 },
+    "terrains": ["valley", "snow"],
+    "buildSeconds": 60,
+    "cost": { "wood": 30 }
+  },
+  {
+    "id": "workshop",
+    "name": "Workshop",
+    "model": "workshop",
+    "buildable": true,
+    "size": { "x": 3, "y": 3 },
+    "terrains": ["valley", "snow"],
+    "buildSeconds": 180,
+    "cost": { "wood": 60 }
+  },
+  {
+    "id": "farm",
+    "name": "Farm",
+    "model": "farm",
+    "buildable": true,
+    "size": { "x": 4, "y": 4 },
+    "terrains": ["valley", "snow"],
+    "buildSeconds": 120,
+    "storage": { "food": 200 },
+    "work": {
+      "produces": "food",
+      "maxWorkers": 8,
+      "perMinuteWithOneWorker": 3,
+      "workerExponent": 0.85
+    }
+  },
+  {
+    "id": "lumberCamp",
+    "name": "Lumber camp",
+    "model": "lumberCamp",
+    "buildable": true,
+    "size": { "x": 3, "y": 3 },
+    "terrains": ["valley", "snow"],
+    "buildSeconds": 120,
+    "maxDistanceFromCenter": 40,
+    "storage": { "wood": 300 },
+    "work": {
+      "produces": "wood",
+      "maxWorkers": 8,
+      "perMinuteWithOneWorker": 3,
+      "workerExponent": 0.85,
+      "gathers": { "mapResource": "wood", "reach": 5 }
+    }
+  },
+  {
+    "id": "watchtower",
+    "name": "Watchtower",
+    "model": "watchtower",
+    "buildable": true,
+    "size": { "x": 2, "y": 2 },
+    "terrains": ["valley", "snow"],
+    "buildSeconds": 300,
+    "cost": { "wood": 80 }
+  },
+  {
+    "id": "library",
+    "name": "Library",
+    "model": "workshop",
+    "buildable": true,
+    "size": { "x": 3, "y": 3 },
+    "terrains": ["valley", "snow"],
+    "buildSeconds": 100,
+    "requires": ["tools"]
+  }
+]

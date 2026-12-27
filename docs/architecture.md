@@ -57,6 +57,7 @@ server/
       map/
       players/       Quién es cada uno dentro del mundo
       cities/        Dónde aparecen las ciudades, sus edificios, su gente y lo que producen
+      research/      Qué estudió cada jugador y qué gana con eso
       files/         Lee los JSON que preparan el juego
     users/           Cuentas, contraseñas y sesiones
     database/        Abre la base de datos
@@ -135,13 +136,28 @@ La **cuenta** es quién eres: email y contraseña. El **jugador** es quién eres
 - **Solo el dueño ve su economía.** Va en `GET /api/cities/mine/economy`, aparte de `GET /api/cities`, que ven todos.
 - **El web cuenta solo los segundos.** El server envía la cantidad, la producción y la capacidad, y el web suma. Vuelve a preguntar cuando se termina un edificio.
 
+### Investigaciones
+
+Que se estudien en los edificios, que estén en un JSON aparte y que cada edificio diga qué investigaciones necesita está **decidido**. La forma de programarlas está **en uso**.
+
+- **`research.json` dice qué se estudia, dónde, qué cuesta y qué mejora.** Lo que hace falta para construir un edificio va en `requires`, dentro de `buildings.json`.
+- **Lo estudiado es del jugador, no de una ciudad.** Está en la tabla `player_research`.
+- **`cities/` usa `research/`, y nunca al revés.** `research/` sabe qué estudió cada jugador y calcula los efectos. `cities/` comprueba el edificio, cobra y ocupa a la gente.
+- **Una investigación guarda cuándo termina**, igual que una construcción. Hasta entonces ocupa a su gente y no da efectos.
+- **El cálculo de los recursos separa el tiempo de antes y de después de cada mejora**, también si el jugador no estaba.
+- **`checkResearch.ts` recorre el árbol al arrancar.** Si algo no se puede alcanzar nunca, el server no arranca y dice qué es.
+- **`improveBuilding.ts` es el único lugar que aplica los efectos.** Recibe un tipo de edificio y devuelve el mismo con los valores mejorados en un momento dado. Quien necesite el costo, el tiempo, la producción, la capacidad o la gente de un edificio usa ese resultado, no el de las reglas.
+- **El web recibe los edificios ya mejorados**, en la economía del jugador. No calcula ningún efecto.
+- **Un tipo de efecto nuevo sí necesita código:** se agrega en `researchTypes.ts` y en `researchFiles.ts`, y se aplica en `improveBuilding.ts`.
+
 ### Los archivos de configuración
 
 Que las configuraciones estén en archivos fáciles de cambiar está **decidido**. Las carpetas están **en uso**.
 
 - **`maps/`** tiene lo que depende del mapa, como los lugares de inicio.
-- **`rules/`** tiene los números que valen para cualquier mapa, con un archivo por tema: `buildings.json`, `resources.json`, `cities.json`.
-- **Un edificio o un recurso nuevo no necesita código** (**decidido**). Su nombre, su modelo y lo que produce están en el JSON. El código no pregunta nunca por el id de un edificio: pregunta por sus propiedades. Solo hace falta programar un modelo o un icono que todavía no exista.
+- **`rules/`** tiene los números que valen para cualquier mapa, con un archivo por tema: `buildings.json`, `research.json`, `resources.json`, `cities.json`.
+- **Un edificio o un recurso nuevo no necesita código** (**decidido**). Su nombre, su modelo y lo que produce están en el JSON. El código no pregunta nunca por el id de un edificio: pregunta por sus propiedades. Lo mismo vale para una investigación nueva. Solo hace falta programar un modelo o un icono que todavía no exista.
+- **Los tests usan sus propias reglas**, en `test/rules/`. Así, cambiar un número del juego no rompe ningún test. Uno solo comprueba que las de `rules/` sean válidas.
 - **Se leen al arrancar.** Si algo está mal, el server no arranca y dice el archivo y el dato.
 - **`game/files/` los lee** y comprueba la forma de cada dato. Qué significan lo sabe la carpeta de cada tema.
 
@@ -159,7 +175,7 @@ Que las configuraciones estén en archivos fáciles de cambiar está **decidido*
 
 **Sugerencia.** Una carpeta por tema del juego, al lado de `map/`, con el nombre que usaría un jugador: `cities/`, `people/`, `research/`, `trade/`, `combat/`.
 
-- Ya existen `map/`, `players/` y `cities/`. `files/` no es un tema: ayuda a los demás.
+- Ya existen `map/`, `players/`, `cities/` y `research/`. `files/` no es un tema: ayuda a los demás.
 - La carpeta se crea cuando se programa ese tema, no antes.
 - Un tema puede usar a otro, pero no en círculo. Si `cities/` usa `map/`, `map/` no usa `cities/`.
 - Los números que ajustan el juego, como tiempos y costos, van en `rules/` y no dentro del código. Que todo sea configurable con JSON está **decidido**.
@@ -187,7 +203,7 @@ web/
 Todo esto está **en uso**.
 
 - **`ui/` y `map/` se hablan por un solo lugar.** `App.tsx` espera a que estén listos el relieve y las pinceladas; después, `MapView.tsx` crea `MapScene` y le pasa funciones para enterarse de lo que ocurre, como `onConnectionChange`. Lo nuevo que el mapa tenga que avisar a los menús va por el mismo camino.
-- **Cada opción del juego es un botón del HUD.** Para sumar una, como investigación o comercio, se escribe su popup en `ui/hud/` y se agrega a `hudOptions.tsx`. Solo entran las que ya funcionan (**decidido**).
+- **Cada opción del juego es un botón del HUD.** Para sumar una, como comercio, se escribe su popup en `ui/hud/` y se agrega a `hudOptions.tsx`. Solo entran las que ya funcionan (**decidido**).
 - **Algunas reglas se repiten en el web para responder al instante.** `placementRules.ts` pinta el edificio en verde o en rojo mientras se mueve. Si cambia la regla en `game/cities/placement.ts` o en `production.ts`, se cambia ahí también. El server siempre la comprueba de nuevo.
 - **Todo pedido del juego usa `requestAsPlayer`, de `api/http.ts`.** Si la sesión terminó, avisa a `App.tsx` y vuelve la pantalla para entrar.
 - **El server dice qué salió mal con un código, como `nameTaken`, y `ui/` pone el texto.**
