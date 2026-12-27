@@ -9,13 +9,24 @@ An online multiplayer strategy game played in the browser.
 
 ## Run the game
 
-Requires Node.js 22.18 or newer, which runs TypeScript without a build step. To start the server and the web client together:
+Requires Node.js 22.18 or newer, which runs TypeScript without a build step. It also needs PostgreSQL, where the accounts and the
+players are saved. With [Docker](https://docs.docker.com/get-started/get-docker/), this starts it, and it will start again
+with Docker from then on:
+
+```sh
+docker compose up -d
+```
+
+Without Docker, install PostgreSQL yourself, copy `server/.env.example` to `server/.env` and write your user and password
+in `DATABASE_URL`. The database itself is created by the next step.
+
+To start the server and the web client together:
 
 ```sh
 node start.mjs
 ```
 
-The first time, it also installs the dependencies. Ctrl+C stops both.
+It also installs the dependencies and updates the tables of the database when needed. Ctrl+C stops both.
 
 To start them separately, use one terminal for each part:
 
@@ -31,7 +42,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173. Controls of the map:
+Then open http://localhost:5173 and create an account. Controls of the map:
 
 - Drag to move it, and use the wheel or two fingers to zoom.
 - Turn it a quarter with the two round arrows, or with the keys Q and E.
@@ -39,15 +50,34 @@ Then open http://localhost:5173. Controls of the map:
 - Tap the minimap to go to that place. Its white frame is what the screen shows.
 
 The server listens on http://127.0.0.1:3000 and plays `map1`. Set `MAP_ID`, `HOST` or `PORT` to change that,
-for example `MAP_ID=map2 npm run dev`.
+for example `MAP_ID=map2 npm run dev`. Settings can also be written in `server/.env`; `server/.env.example` has them all.
 
 | Request | Answer |
 |---|---|
+| `POST /api/accounts` | Creates an account and its player, and signs in |
+| `POST /api/session` | Signs in |
+| `GET /api/session` | The player who is signed in, or `null` |
+| `DELETE /api/session` | Signs out |
 | `GET /api/map` | Name, size, terrains, passabilities and resources of the map |
 | `GET /api/map/overview` | Terrain and passability of the whole map, reduced to 256 tiles per side at most |
 | `GET /api/map/chunks/:chunkX/:chunkY` | Terrain, passability, resources and elevation of 50 x 50 tiles |
 
-In both folders, `npm test` runs the tests and `npm run typecheck` checks the types.
+The requests about the map answer 401 to whoever is not signed in.
+
+In both folders, `npm test` runs the tests and `npm run typecheck` checks the types. The tests of the server need
+PostgreSQL running, and use their own database, `age_of_kings_test`.
+
+## Accounts and database
+
+`server/prisma/schema.prisma` describes the tables. After changing it, run `npm run new-migration` in `server/`: it writes
+the SQL that updates the tables without losing what is saved. Commit that file too.
+
+There are no emails yet, so a forgotten password is changed from the server:
+
+```sh
+cd server
+npm run set-password -- ana@example.com
+```
 
 ## Server folders
 
@@ -59,7 +89,11 @@ server/
     connections/   How clients talk to the server. No game rules here
     game/          Rules and state of the game. Knows nothing about connections
       map/
-    users/         Accounts and sessions
+      players/     Who each person is inside the world
+    users/         Accounts, passwords and sessions
+    database/      Opens the database
+    commands/      Tasks for whoever runs the server
+  prisma/          Tables of the database and their changes
   maps/            One folder per map
   test/
 ```

@@ -1,0 +1,55 @@
+// The tables of the game. After changing this file, run `npm run new-migration`.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/database/generated"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// --- users/ ---
+
+/// A person who can sign in. Knows nothing about the game.
+model Account {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  /// In lowercase.
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  sessions     Session[]
+  player       Player?
+
+  @@map("accounts")
+}
+
+/// A browser where an account is signed in.
+model Session {
+  /// Hash of the token in the browser's cookie, so that reading this table lets nobody in.
+  tokenHash String   @id @map("token_hash")
+  accountId String   @map("account_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@map("sessions")
+}
+
+// --- game/players/ ---
+
+/// Who an account is inside the world. Everything in the game belongs to a player, never to an account.
+model Player {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// One player per account, because there is only one world.
+  accountId String   @unique @map("account_id") @db.Uuid
+  name      String
+  /// The name in lowercase, so that "Ana" and "ana" cannot both exist.
+  nameKey   String   @unique @map("name_key")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  account   Account  @relation(fields: [accountId], references: [id])
+
+  @@map("players")
+}

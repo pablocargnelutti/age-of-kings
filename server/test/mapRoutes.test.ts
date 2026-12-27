@@ -1,15 +1,24 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
-import { createHttpServer } from '../src/connections/http/httpServer.ts';
+import Fastify from 'fastify';
+import { mapRoutes } from '../src/connections/http/mapRoutes.ts';
+import type { GameMap } from '../src/game/map/GameMap.ts';
 import { loadMap } from '../src/game/map/mapLoader.ts';
 import type { MapChunk, MapOverview, MapSummary } from '../src/game/map/mapTypes.ts';
 
 const mapsDirectory = path.join(import.meta.dirname, '../maps');
 
+/** Only the routes of the map, without the sign-in that protects them. */
+function createMapServer(map: GameMap) {
+  const server = Fastify();
+  server.register(mapRoutes, { prefix: '/api/map', map });
+  return server;
+}
+
 for (const mapId of ['map1', 'map2']) {
   test(`the chunks of ${mapId} cover the whole map`, async () => {
-    const server = createHttpServer({ map: await loadMap(mapsDirectory, mapId) });
+    const server = createMapServer(await loadMap(mapsDirectory, mapId));
     const summary = (await server.inject('/api/map')).json<MapSummary>();
     let tiles = 0;
 
@@ -33,7 +42,7 @@ for (const mapId of ['map1', 'map2']) {
 
 test('the overview is a small copy of the map', async () => {
   const map = await loadMap(mapsDirectory, 'map1');
-  const server = createHttpServer({ map });
+  const server = createMapServer(map);
   const overview = (await server.inject('/api/map/overview')).json<MapOverview>();
   // One of every two tiles of a map of 500 x 500.
   assert.deepEqual([overview.width, overview.height], [250, 250]);
@@ -48,7 +57,7 @@ test('the overview is a small copy of the map', async () => {
 });
 
 test('rejects chunks that do not exist', async () => {
-  const server = createHttpServer({ map: await loadMap(mapsDirectory, 'map1') });
+  const server = createMapServer(await loadMap(mapsDirectory, 'map1'));
   assert.equal((await server.inject('/api/map/chunks/10/0')).statusCode, 404);
   assert.equal((await server.inject('/api/map/chunks/-1/0')).statusCode, 404);
   assert.equal((await server.inject('/api/map/chunks/a/0')).statusCode, 400);
