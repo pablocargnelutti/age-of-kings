@@ -6,6 +6,7 @@ import type { Game } from '../../game/Game.ts';
 import { buildingRoutes } from './buildingRoutes.ts';
 import { cityRoutes } from './cityRoutes.ts';
 import { answerGameErrors } from './gameErrors.ts';
+import { itemRoutes } from './itemRoutes.ts';
 import { mapRoutes } from './mapRoutes.ts';
 import { peopleRoutes } from './peopleRoutes.ts';
 import { PlayerSession } from './playerSession.ts';
@@ -32,7 +33,7 @@ export function createHttpServer({ game, database, secureCookies, logger = false
     session.requirePlayer(players);
     answerGameErrors(players);
     players.register(mapRoutes, { prefix: '/api/map', map: game.map });
-    for (const routes of [cityRoutes, buildingRoutes, peopleRoutes, researchRoutes]) {
+    for (const routes of [cityRoutes, buildingRoutes, peopleRoutes, researchRoutes, itemRoutes]) {
       players.register(routes, { prefix: '/api', game, database });
     }
   });

@@ -1,0 +1,82 @@
+[
+  {
+    "id": "axe",
+    "name": "Axe",
+    "description": "Fells trees, and scares wolves.",
+    "model": "axe",
+    "madeAt": "workshop",
+    "cost": { "wood": 20 },
+    "craftSeconds": 120,
+    "crafters": 1
+  },
+  {
+    "id": "sickle",
+    "name": "Sickle",
+    "description": "The harvest comes down in one sweep.",
+    "model": "sickle",
+    "madeAt": "workshop",
+    "cost": { "wood": 15 },
+    "craftSeconds": 120,
+    "crafters": 1
+  },
+  {
+    "id": "shovel",
+    "name": "Shovel",
+    "description": "Every foundation begins with it.",
+    "model": "shovel",
+    "madeAt": "workshop",
+    "cost": { "wood": 15 },
+    "craftSeconds": 90,
+    "crafters": 1
+  },
+  {
+    "id": "pickaxe",
+    "name": "Pickaxe",
+    "description": "Hard stone gives way to patience.",
+    "model": "pickaxe",
+    "madeAt": "workshop",
+    "cost": { "wood": 25 },
+    "craftSeconds": 150,
+    "crafters": 1
+  },
+  {
+    "id": "spear",
+    "name": "Spear",
+    "description": "Keeps trouble at a distance.",
+    "model": "spear",
+    "madeAt": "armory",
+    "cost": { "wood": 25 },
+    "craftSeconds": 180,
+    "crafters": 1
+  },
+  {
+    "id": "sword",
+    "name": "Sword",
+    "description": "Short words, sharp edge.",
+    "model": "sword",
+    "madeAt": "armory",
+    "cost": { "wood": 50 },
+    "craftSeconds": 360,
+    "crafters": 1
+  },
+  {
+    "id": "bow",
+    "name": "Bow",
+    "description": "Reaches where the arm does not.",
+    "model": "bow",
+    "madeAt": "armory",
+    "cost": { "wood": 40 },
+    "craftSeconds": 300,
+    "crafters": 1
+  },
+  {
+    "id": "shield",
+    "name": "Shield",
+    "description": "The best friend of a guard.",
+    "model": "shield",
+    "madeAt": "armory",
+    "cost": { "wood": 35 },
+    "craftSeconds": 240,
+    "crafters": 1
+  }
+]

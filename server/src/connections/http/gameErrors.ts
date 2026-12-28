@@ -29,6 +29,10 @@ const PROBLEM_STATUS: Record<GameProblem, number> = {
   alreadyStudying: 409,
   alreadyResearched: 409,
   notStudying: 409,
+  // items
+  cannotMakeThere: 409,
+  alreadyMaking: 409,
+  notMaking: 409,
 };
 
 /** Makes every route of `server` answer with the problem when the game rejects something. */

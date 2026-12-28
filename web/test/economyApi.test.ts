@@ -11,6 +11,8 @@ const economy: CityEconomy = {
   ],
   workplaces: [],
   studyPlaces: [],
+  craftPlaces: [],
+  items: [],
   researched: [],
   buildingTypes: [],
   countedAt: 0,

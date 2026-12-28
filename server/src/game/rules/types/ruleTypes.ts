@@ -1,5 +1,6 @@
 import type { BuildingType } from '../../buildings/types/buildingTypes.ts';
 import type { CityRules } from '../../cities/types/cityTypes.ts';
+import type { ItemType } from '../../items/types/itemTypes.ts';
 import type { GameMap } from '../../map/GameMap.ts';
 import type { ResearchType } from '../../research/types/researchTypes.ts';
 import type { ResourceType } from '../../resources/types/resourceTypes.ts';
@@ -9,6 +10,7 @@ export interface GameRules {
   buildingTypes: BuildingType[];
   resources: ResourceType[];
   researchTypes: ResearchType[];
+  itemTypes: ItemType[];
   cities: CityRules;
 }
 

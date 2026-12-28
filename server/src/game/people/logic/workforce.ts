@@ -1,17 +1,20 @@
 import { improveBuilding } from '../../buildings/logic/improveBuilding.ts';
 import type { CityState } from '../../cities/types/cityState.ts';
+import { findOrder } from '../../items/logic/orders.ts';
 import { findStudy } from '../../research/logic/studies.ts';
 import { measureProduction } from '../../resources/logic/production.ts';
 import type { GameRules } from '../../rules/types/ruleTypes.ts';
 import type { Workplace } from '../types/peopleTypes.ts';
 
-/** The people of a city who neither work nor study. */
-export function countFreePeople(city: CityState, { cities, researchTypes }: GameRules, now: Date): number {
+/** The people of a city who neither work, nor study, nor make items. */
+export function countFreePeople(city: CityState, { cities, researchTypes, itemTypes }: GameRules, now: Date): number {
   let busy = 0;
   for (const { id, workers } of city.buildings) {
     const study = findStudy(city.research, id, now);
     const researchers = researchTypes.find((type) => type.id === study?.research)?.researchers ?? 0;
-    busy += workers + researchers;
+    const order = findOrder(city.orders, id, now);
+    const crafters = itemTypes.find((type) => type.id === order?.item)?.crafters ?? 0;
+    busy += workers + researchers + crafters;
   }
   return Math.max(0, cities.people - busy);
 }

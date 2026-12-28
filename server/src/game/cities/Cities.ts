@@ -37,6 +37,7 @@ export class Cities {
       buildingTypes: rules.buildingTypes,
       researchTypes: rules.researchTypes,
       resources: rules.resources,
+      itemTypes: rules.itemTypes,
       gapRules: { minGapBetweenBuildings, maxGapBetweenBuildings },
       firstBuilding: firstBuilding.id,
       cities,

@@ -1,9 +1,11 @@
 import path from 'node:path';
 import { readBuildingTypes } from '../buildings/files/buildingFiles.ts';
 import { readCityRules } from '../cities/files/cityFiles.ts';
+import { readItemTypes } from '../items/files/itemFiles.ts';
 import { readResearchTypes } from '../research/files/researchFiles.ts';
 import { readResourceTypes } from '../resources/files/resourceFiles.ts';
 import { checkBuildings } from './logic/checkBuildings.ts';
+import { checkItems } from './logic/checkItems.ts';
 import { checkResearch } from './logic/checkResearch.ts';
 import { checkStarts } from './logic/checkStarts.ts';
 import type { GameRules, World } from './types/ruleTypes.ts';
@@ -15,17 +17,19 @@ export async function readGameRules(directory: string): Promise<GameRules> {
     buildingTypes,
     resources: await readResourceTypes(path.join(directory, 'resources.json')),
     researchTypes: await readResearchTypes(path.join(directory, 'research.json')),
+    itemTypes: await readItemTypes(path.join(directory, 'items.json')),
     cities: await readCityRules(path.join(directory, 'cities.json'), buildingTypes),
   };
 }
 
 /**
- * Fails if a building or a research names something unknown, if one of them can never be reached,
+ * Fails if a building, a research or an item names something unknown, if one of them can never be reached,
  * or if the first building does not fit in a start of the map.
  */
 export function checkGameRules({ map, rules }: World): void {
-  const { buildingTypes, resources, researchTypes, cities } = rules;
+  const { buildingTypes, resources, researchTypes, itemTypes, cities } = rules;
   checkBuildings(map, buildingTypes, resources);
   checkResearch(researchTypes, buildingTypes, resources, cities.firstBuilding);
+  checkItems(itemTypes, buildingTypes, resources, researchTypes);
   checkStarts(map, cities.firstBuilding);
 }

@@ -20,7 +20,7 @@ export async function findCity(
 ): Promise<CityState> {
   const found = await database.city.findUnique({
     where: { playerId_mapId: { playerId: player.id, mapId: map.id } },
-    include: { stock: true, buildings: { orderBy: { id: 'asc' } } },
+    include: { stock: true, items: true, buildings: { orderBy: { id: 'asc' }, include: { craftOrder: true } } },
   });
   if (!found) throw new GameError('noCity');
 
@@ -48,6 +48,8 @@ export async function findCity(
     buildings,
     research,
     effects,
+    items: Object.fromEntries(found.items.map(({ item, amount }) => [item, amount])),
+    orders: found.buildings.flatMap(({ craftOrder }) => craftOrder ?? []),
     countedAt,
     stock: countStock(stock, buildings, effects, stockCountedAt, countedAt),
   };

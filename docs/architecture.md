@@ -63,6 +63,7 @@ server/
       resources/     Lo que la ciudad guarda, produce y paga
       people/        Quién trabaja en cada edificio y quién está libre
       research/      Qué estudió cada jugador y qué gana con eso
+      items/         Lo que se fabrica en los edificios y el inventario
       rules/         Lee todas las reglas y comprueba que encajen entre sí
       shared/        Ayudas que no son de ningún módulo
     users/           Cuentas, contraseñas y sesiones
@@ -198,13 +199,23 @@ Que se estudien en los edificios, que estén en un JSON aparte y que cada edific
 - **El web recibe los edificios ya mejorados**, en la economía del jugador. No calcula ningún efecto.
 - **Un tipo de efecto nuevo sí necesita código:** se agrega en los `types/` y los `files/` de `research/`, y se aplica en `improveBuilding.ts`.
 
+### Objetos
+
+Que el JSON de los objetos diga dónde se fabrican y cuánto cuestan está **decidido**. La forma de programarlos está **en uso**.
+
+- **`items.json` lo dice todo.** El edificio no sabe qué se fabrica en él: cualquiera sirve si un objeto lo nombra en `madeAt`.
+- **Un pedido guarda cuándo empezó y cuánto tarda cada objeto**, en la tabla `craft_orders`. `items/logic/orders.ts` calcula cuántos hay listos, y por eso avanza con el juego cerrado.
+- **Los objetos terminados de un pedido pasan a `city_items` al cerrarlo**: al empezar otro, cancelar o demoler. Hasta entonces, el inventario suma los dos. Quien necesite saber cuántos hay usa `countItems`.
+- **Un pedido ocupa a su gente** hasta el último objeto, igual que una investigación.
+- **La imagen de cada objeto sale de un modelo 3D** hecho por código, con la misma pintura y la misma luz que el mapa.
+
 ### Los archivos de configuración
 
 Que las configuraciones estén en archivos fáciles de cambiar está **decidido**. Las carpetas están **en uso**.
 
 - **`maps/`** tiene lo que depende del mapa, como los lugares de inicio.
-- **`rules/`** tiene los números que valen para cualquier mapa, con un archivo por tema: `buildings.json`, `research.json`, `resources.json`, `cities.json`.
-- **Un edificio o un recurso nuevo no necesita código** (**decidido**). Su nombre, su modelo y lo que produce están en el JSON. El código no pregunta nunca por el id de un edificio: pregunta por sus propiedades. Lo mismo vale para una investigación nueva. Solo hace falta programar un modelo o un icono que todavía no exista.
+- **`rules/`** tiene los números que valen para cualquier mapa, con un archivo por tema: `buildings.json`, `research.json`, `resources.json`, `items.json`, `cities.json`.
+- **Un edificio o un recurso nuevo no necesita código** (**decidido**). Su nombre, su modelo y lo que produce están en el JSON. El código no pregunta nunca por el id de un edificio: pregunta por sus propiedades. Lo mismo vale para una investigación o un objeto nuevos. Solo hace falta programar un modelo o un icono que todavía no exista.
 - **Los tests usan sus propias reglas**, en `test/rules/`. Así, cambiar un número del juego no rompe ningún test. Uno solo comprueba que las de `rules/` sean válidas.
 - **Se leen al arrancar.** Si algo está mal, el server no arranca y dice el archivo y el dato.
 - **Cada módulo lee su JSON**, en su carpeta `files/`, con las funciones de `game/shared/jsonFile.ts`. `game/rules/` los junta y comprueba lo que depende de más de uno, por ejemplo que un edificio no pida una investigación que no existe.
@@ -242,7 +253,7 @@ web/
       MapView.tsx    El mapa con los menús encima
       session/       Entrar y salir
       hud/           La barra de opciones del juego y el marco de sus popups
-      cities/  buildings/  people/  research/  resources/
+      cities/  buildings/  people/  research/  resources/  items/
       map/           La casilla elegida
       shared/        Lo que usan varios: tiempos, nombres y textos de error
     map/             El mapa 3D, con three.js
@@ -250,6 +261,7 @@ web/
       ground/        El suelo y el agua
       nature/        Árboles y piedras
       buildings/     Edificios, vereda y dónde se puede construir
+      items/         Modelos e imágenes de los objetos
       view/          Cámara, sol, minimapa y toques
       shared/        Texturas, materiales y lo que usan varios
     assets/          Archivos descargados. CREDITS.md dice de dónde salen

@@ -54,6 +54,8 @@ Then open http://localhost:5173 and create an account. Controls of the map:
   says what your city has, what it makes per minute and how many people are free.
 - Open the research with its button at the bottom, or with the key T. The panel of a building where something is studied
   also opens its own.
+- Make tools and weapons with “Make items”, in the panel of a building where something is made. See all of yours in the
+  inventory, with its button at the bottom or with the key I.
 - Demolish a building of yours, or cancel its construction, from the panel that opens when you tap it.
 - Tap the minimap to go to that place. Its white frame is what the screen shows.
 
@@ -69,11 +71,13 @@ for example `MAP_ID=map2 npm run dev`. Settings can also be written in `server/.
 | `PUT /api/cities/mine` | Gives the player their city the first time. After that, it changes nothing |
 | `POST /api/cities/mine/buildings` | Starts a building: `{ "type": "house", "x": 140, "y": 88, "turn": 0 }`. Answers with it, or with the problem |
 | `DELETE /api/cities/mine/buildings/:buildingId` | Demolishes a building, or cancels its construction. The center of the city stays |
-| `GET /api/cities/mine/economy` | People, food, wood, workplaces and research of the player. Nobody else can see them |
+| `GET /api/cities/mine/economy` | People, food, wood, workplaces, research and items of the player. Nobody else can see them |
 | `PUT /api/cities/mine/buildings/:buildingId/workers` | Changes how many people work in a building: `{ "workers": 3 }`. Answers with the new economy, or with the problem |
 | `POST /api/cities/mine/buildings/:buildingId/research` | Starts to study something there: `{ "research": "basicTools" }`. Answers with the new economy, or with the problem |
 | `DELETE /api/cities/mine/buildings/:buildingId/research` | Stops what is being studied there. What was paid is lost |
-| `GET /api/cities` | The types of buildings and of research, and every city with its owner and its buildings |
+| `POST /api/cities/mine/buildings/:buildingId/items` | Starts to make items there: `{ "item": "axe", "amount": 3 }`. Answers with the new economy, or with the problem |
+| `DELETE /api/cities/mine/buildings/:buildingId/items` | Stops what is being made there. The items that were not started are paid back |
+| `GET /api/cities` | The types of buildings, of research and of items, and every city with its owner and its buildings |
 | `GET /api/map` | Name, size, terrains, passabilities and resources of the map |
 | `GET /api/map/overview` | Terrain and passability of the whole map, reduced to 256 tiles per side at most |
 | `GET /api/map/chunks/:chunkX/:chunkY` | Terrain, passability, resources and elevation of 50 x 50 tiles |
@@ -111,6 +115,7 @@ server/
       resources/   What a city keeps, makes and pays
       people/      Who works in each building, and who is free
       research/    What each player has studied, and what they gain with it
+      items/       What is made in the buildings, and the inventory
       rules/       Reads the files of `rules/` and checks that they fit together
       shared/      Helpers that belong to no module
     users/         Accounts, passwords and sessions
@@ -159,6 +164,7 @@ Files that decide how the map looks, in `web/src/map/`:
 | `nature/natureModels.ts` | Shape and colors of trees and rocks |
 | `buildings/buildingModels.ts` | Shape and colors of each building, and the scaffold around it while it is built |
 | `buildings/buildingParts.ts` | What buildings share: roofs, windows, doors and colors |
+| `items/itemModels.ts` | Shape and colors of each item, for its picture |
 | `buildings/CityModels.ts` | Where buildings go, and how they rise during the construction |
 
 The ground follows `passability.png`, so what players see is what they can cross. At the center of each tile:
@@ -213,6 +219,7 @@ The numbers of the game are in `server/rules/`. Change them and restart the serv
 | `buildings.json` | Types of buildings: `name` for the players, `model`, size in tiles, terrains where they can stand, `buildSeconds` in real time, and whether players can build them (`buildable`). Optional: `requires`, `cost`, `storage`, `work` and `maxDistanceFromCenter` |
 | `research.json` | What players can study: `name` for the players, `studiedAt` with the building, and `researchSeconds` in real time. Optional: `description`, `icon`, `requires`, `cost`, `researchers` and `effects` |
 | `resources.json` | What cities keep: `name` for the players, `startingAmount` of a new city and, optionally, `icon` |
+| `items.json` | What is made in the buildings: `name` for the players, `madeAt` with the building, and `craftSeconds` in real time for each one. Optional: `description`, `model`, `requires`, `cost` and `crafters` |
 | `cities.json` | `firstBuilding` and `people`, which every city has from the beginning, and `minDistanceBetweenCities`, in tiles between centers. `minGapBetweenBuildings` and `maxGapBetweenBuildings`, in free tiles between edges |
 
 - A player gets their city the first time they enter the game, in one of the free starts, by chance. A start is
@@ -271,6 +278,31 @@ For example, `{ "type": "buildTime", "building": "house", "percent": -5 }`. Time
 - `icon` is the name of an icon of `web/src/ui/research/ResearchIcon.tsx`: `hammer`, `wheat`, `axe`, `saw`, `chest`, `tower` or
   `book`. Without it, a research shows a scroll.
 - The server refuses to start if something can never be studied, for example because two of them need each other.
+
+An item looks like this one:
+
+```json
+{
+  "id": "hammer",
+  "name": "Hammer",
+  "description": "Everything looks like a nail.",
+  "model": "axe",
+  "madeAt": "workshop",
+  "requires": ["carpentry"],
+  "cost": { "wood": 20, "food": 5 },
+  "craftSeconds": 120,
+  "crafters": 1
+}
+```
+
+- `madeAt` is the id of any building of `buildings.json`. All the finished ones of that type can make it, without changing anything else.
+- `cost` is what each one costs. The player pays for all of them when they ask for them.
+- `crafters` are the free people that it occupies until the last one is made. A building makes one order at a time, and it
+  can study something meanwhile.
+- `requires` is a list of ids of `research.json`.
+- `model` is the name of a model of `web/src/map/items/itemModels.ts`: `axe`, `sickle`, `shovel`, `pickaxe`, `spear`, `sword`, `bow`
+  or `shield`. Its picture is drawn from it. Without it, an item shows a crate.
+- For now, items only go to the inventory. Nobody uses them yet.
 
 A new building that makes a new resource only needs these files. First, the resource in `resources.json`:
 
