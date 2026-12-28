@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { MapChunk } from '../src/api/mapApi.ts';
-import { TileStore } from '../src/map/TileStore.ts';
+import { TileStore } from '../src/map/ground/TileStore.ts';
 
 /** A 3 x 1 map in chunks of 2 x 2: the second chunk is only 1 tile wide. */
 function createStore() {

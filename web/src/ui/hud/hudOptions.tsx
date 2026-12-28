@@ -1,5 +1,5 @@
-import { BuildingsPopup } from './BuildingsPopup.tsx';
-import { ResearchPopup } from './ResearchPopup.tsx';
+import { BuildingsPopup } from '../buildings/BuildingsPopup.tsx';
+import { ResearchPopup } from '../research/ResearchPopup.tsx';
 import type { HudOption } from './hudTypes.ts';
 
 /** The options of the game, in the order of their buttons. To add one, write its popup and add it here. */

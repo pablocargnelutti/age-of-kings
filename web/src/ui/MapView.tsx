@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { build, type BuildingType, type CitiesSummary, type CityProblem, getCityProblem } from '../api/cityApi.ts';
+import { build, type BuildingType } from '../api/buildingApi.ts';
+import type { CitiesSummary } from '../api/cityApi.ts';
+import { type GameProblem, getGameProblem } from '../api/gameProblems.ts';
 import type { MapOverview, MapSummary } from '../api/mapApi.ts';
-import type { Placement } from '../map/BuildingPlacer.ts';
-import type { MapAssets } from '../map/mapAssets.ts';
+import type { Placement } from '../map/buildings/BuildingPlacer.ts';
 import { MapScene, type Selection } from '../map/MapScene.ts';
-import { BuildingPanel } from './BuildingPanel.tsx';
+import type { MapAssets } from '../map/shared/mapAssets.ts';
+import { BuildingPanel } from './buildings/BuildingPanel.tsx';
+import { PlacementBar } from './buildings/PlacementBar.tsx';
+import { useEconomy } from './cities/useEconomy.ts';
 import { Hud } from './hud/Hud.tsx';
 import type { HudGame } from './hud/hudTypes.ts';
-import { ResearchPopup } from './hud/ResearchPopup.tsx';
-import { PlacementBar } from './PlacementBar.tsx';
-import { ResourceBar } from './ResourceBar.tsx';
-import { TilePanel } from './TilePanel.tsx';
-import { useEconomy } from './useEconomy.ts';
+import { TilePanel } from './map/TilePanel.tsx';
+import { ResearchPopup } from './research/ResearchPopup.tsx';
+import { ResourceBar } from './resources/ResourceBar.tsx';
 
 export interface MapViewProps {
   map: MapSummary;
@@ -30,7 +32,7 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
   const [unsupported, setUnsupported] = useState(false);
   const [selection, setSelection] = useState<Selection>();
   const [placement, setPlacement] = useState<Placement>();
-  const [buildProblem, setBuildProblem] = useState<CityProblem | 'noAnswer'>();
+  const [buildProblem, setBuildProblem] = useState<GameProblem | 'noAnswer'>();
   /** The building whose research is open. */
   const [studyingAt, setStudyingAt] = useState<string>();
   /** While the server answers, another click does not build again. */
@@ -49,7 +51,7 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
       refresh();
     } catch (error) {
       console.error(error);
-      setBuildProblem(getCityProblem(error) ?? 'noAnswer');
+      setBuildProblem(getGameProblem(error) ?? 'noAnswer');
     } finally {
       isBuilding.current = false;
     }

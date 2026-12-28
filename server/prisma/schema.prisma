@@ -79,10 +79,12 @@ model City {
   @@map("cities")
 }
 
+// --- game/resources/ ---
+
 /// How much of a resource a city had at its `stockCountedAt`. Without an entry, it had what a new city has.
 model StockEntry {
   cityId   String @map("city_id") @db.Uuid
-  /// A resource of `startingStock`, in `rules/cities.json`.
+  /// An id of `rules/resources.json`.
   resource String
   /// With decimals, because little by little it adds up.
   amount   Float
@@ -91,6 +93,8 @@ model StockEntry {
   @@id([cityId, resource])
   @@map("city_stock")
 }
+
+// --- game/buildings/ ---
 
 model Building {
   id         String   @id @default(uuid(7)) @db.Uuid

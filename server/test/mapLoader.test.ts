@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { PNG } from 'pngjs';
-import { loadMap } from '../src/game/map/mapLoader.ts';
+import { loadMap } from '../src/game/map/GameMap.ts';
 
 const GREEN = [0x60, 0xb0, 0x40];
 const BLUE = [0x20, 0x60, 0xc0];

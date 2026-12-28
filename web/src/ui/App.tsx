@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { onSignedOut } from '../api/http.ts';
 import { fetchPlayer, type Player } from '../api/sessionApi.ts';
 import { Game } from './Game.tsx';
-import { PlayerBar } from './PlayerBar.tsx';
-import { ServerDown } from './ServerDown.tsx';
-import { SignInScreen } from './SignInScreen.tsx';
+import { PlayerBar } from './session/PlayerBar.tsx';
+import { SignInScreen } from './session/SignInScreen.tsx';
+import { ServerDown } from './shared/ServerDown.tsx';
 
 /** Asks who the player is, and only then shows the game. */
 export function App() {

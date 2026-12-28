@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Database } from '../../database/database.ts';
 import { findPlayer } from '../../game/players/players.ts';
-import type { Player } from '../../game/players/playerTypes.ts';
+import type { Player } from '../../game/players/types/playerTypes.ts';
 import { endSession, SESSION_LENGTH, startSession, resumeSession } from '../../users/sessions.ts';
 
 const COOKIE_NAME = 'session';

@@ -104,11 +104,15 @@ server/
     config/        Settings
     connections/   How clients talk to the server. No game rules here
     game/          Rules and state of the game. Knows nothing about connections
-      map/
+      map/         The map that is being played
       players/     Who each person is inside the world
-      cities/      Where cities appear, their buildings, their people and what they make
+      cities/      Where cities appear, and how they are at each moment
+      buildings/   Building, demolishing, and where it is possible
+      resources/   What a city keeps, makes and pays
+      people/      Who works in each building, and who is free
       research/    What each player has studied, and what they gain with it
-      files/       Reads the JSON files that prepare the game
+      rules/       Reads the files of `rules/` and checks that they fit together
+      shared/      Helpers that belong to no module
     users/         Accounts, passwords and sessions
     database/      Opens the database
     commands/      Tasks for whoever runs the server
@@ -117,6 +121,9 @@ server/
   rules/           Numbers of the game, in JSON
   test/
 ```
+
+Each module of `game/` has its use cases in the main file, such as `buildings/Buildings.ts`, and the rest in the folders
+`logic/`, `tables/`, `files/` and `types/`. `docs/architecture.md` says what goes in each one.
 
 ## Web folders
 
@@ -141,18 +148,18 @@ Files that decide how the map looks, in `web/src/map/`:
 
 | File | What it decides |
 |---|---|
-| `GroundShape.ts` | Shape of the ground: hills, and mountains on the `mountain` tiles |
-| `MountainRelief.ts` | The relief of real mountains, carved in big planes |
-| `brushTextures.ts` | Brush strokes that give everything its painted look |
-| `groundMaterial.ts` | Colors of the ground, and where there is grass, bare earth, rock, snow or sand |
-| `paving.ts` | Where the stone path of a city goes. `groundMaterial.ts` draws its stones |
-| `Water.ts` | Colors of the water, its net of light and its foam |
-| `Sun.ts` | Sunlight and shadows |
-| `resourceMeshes.ts` | Where trees and rocks go, and their material |
-| `natureModels.ts` | Shape and colors of trees and rocks |
-| `buildingModels.ts` | Shape and colors of each building, and the scaffold around it while it is built |
-| `buildingParts.ts` | What buildings share: roofs, windows, doors and colors |
-| `CityModels.ts` | Where buildings go, and how they rise during the construction |
+| `ground/GroundShape.ts` | Shape of the ground: hills, and mountains on the `mountain` tiles |
+| `ground/MountainRelief.ts` | The relief of real mountains, carved in big planes |
+| `shared/brushTextures.ts` | Brush strokes that give everything its painted look |
+| `ground/groundMaterial.ts` | Colors of the ground, and where there is grass, bare earth, rock, snow or sand |
+| `buildings/paving.ts` | Where the stone path of a city goes. `groundMaterial.ts` draws its stones |
+| `ground/Water.ts` | Colors of the water, its net of light and its foam |
+| `view/Sun.ts` | Sunlight and shadows |
+| `nature/ResourceModels.ts` | Where trees and rocks go, and their material |
+| `nature/natureModels.ts` | Shape and colors of trees and rocks |
+| `buildings/buildingModels.ts` | Shape and colors of each building, and the scaffold around it while it is built |
+| `buildings/buildingParts.ts` | What buildings share: roofs, windows, doors and colors |
+| `buildings/CityModels.ts` | Where buildings go, and how they rise during the construction |
 
 The ground follows `passability.png`, so what players see is what they can cross. At the center of each tile:
 
@@ -222,12 +229,12 @@ The numbers of the game are in `server/rules/`. Change them and restart the serv
   The city does not grow from it.
 - After changing these numbers, what a city makes is calculated with the new ones since the last time that the player built,
   demolished or moved workers.
-- `model` is the name of a 3D model of `web/src/map/buildingModels.ts`: `townCenter`, `house`, `workshop`, `farm`,
+- `model` is the name of a 3D model of `web/src/map/buildings/buildingModels.ts`: `townCenter`, `house`, `workshop`, `farm`,
   `lumberCamp` or `watchtower`. Several buildings can share one. A building whose model does not exist cannot be chosen,
   and the list of buildings and the tests of the web client say so.
 - `requires` is a list of ids of `research.json`. A building needs all of them finished before it can be built, and a
   research before it can be studied. Buildings that already exist keep working.
-- `icon`, in `resources.json`, is the name of an icon of `web/src/ui/ResourceIcon.tsx`: `wheat` or `log`. Without it, a resource shows a sack.
+- `icon`, in `resources.json`, is the name of an icon of `web/src/ui/resources/ResourceIcon.tsx`: `wheat` or `log`. Without it, a resource shows a sack.
 
 A research looks like this one. It is studied in any finished building of the type `studiedAt`, one at a time in each:
 
@@ -261,7 +268,7 @@ A research looks like this one. It is studied in any finished building of the ty
 
 For example, `{ "type": "buildTime", "building": "house", "percent": -5 }`. Times, costs and storage are rounded.
 
-- `icon` is the name of an icon of `web/src/ui/ResearchIcon.tsx`: `hammer`, `wheat`, `axe`, `saw`, `chest`, `tower` or
+- `icon` is the name of an icon of `web/src/ui/research/ResearchIcon.tsx`: `hammer`, `wheat`, `axe`, `saw`, `chest`, `tower` or
   `book`. Without it, a research shows a scroll.
 - The server refuses to start if something can never be studied, for example because two of them need each other.
 

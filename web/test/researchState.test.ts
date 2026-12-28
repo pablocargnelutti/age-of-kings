@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CityEconomy, ResearchType } from '../src/api/cityApi.ts';
-import { arrangeInSteps, findResearchState } from '../src/ui/hud/researchState.ts';
+import type { CityEconomy } from '../src/api/economyApi.ts';
+import type { ResearchType } from '../src/api/researchApi.ts';
+import { arrangeInSteps, findResearchState } from '../src/ui/research/researchState.ts';
 
 const research = (id: string, changes: Partial<ResearchType> = {}): ResearchType => ({
   id,
