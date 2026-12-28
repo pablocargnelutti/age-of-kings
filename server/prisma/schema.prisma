@@ -73,6 +73,7 @@ model City {
   player         Player       @relation(fields: [playerId], references: [id])
   buildings      Building[]
   stock          StockEntry[]
+  items          ItemEntry[]
 
   /// For now, each player has one city.
   @@unique([playerId, mapId])
@@ -113,9 +114,39 @@ model Building {
   workers    Int      @default(0)
   city       City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
   research   PlayerResearch[]
+  craftOrder CraftOrder?
 
   @@index([cityId])
   @@map("buildings")
+}
+
+// --- game/items/ ---
+
+/// How many finished items of a type a city has. The ones of its `CraftOrder`s are not here yet.
+model ItemEntry {
+  cityId String @map("city_id") @db.Uuid
+  /// An id of `rules/items.json`.
+  item   String
+  amount Int
+  city   City   @relation(fields: [cityId], references: [id], onDelete: Cascade)
+
+  @@id([cityId, item])
+  @@map("city_items")
+}
+
+/// What is being made in a building, one after another. It stays after the last one until something else takes its place.
+model CraftOrder {
+  buildingId  String   @id @map("building_id") @db.Uuid
+  /// An id of `rules/items.json`.
+  item        String
+  /// How many were asked for.
+  amount      Int
+  startedAt   DateTime @map("started_at") @db.Timestamptz(3)
+  /// What each one takes. The rules can change meanwhile.
+  secondsEach Int      @map("seconds_each")
+  building    Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  @@map("craft_orders")
 }
 
 // --- game/research/ ---

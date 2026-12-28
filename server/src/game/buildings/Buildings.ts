@@ -2,6 +2,8 @@ import type { PrismaClient } from '../../database/database.ts';
 import { lockLand } from '../cities/tables/landLock.ts';
 import { openCity, saveStock } from '../cities/tables/ownCity.ts';
 import { GameError } from '../GameError.ts';
+import { stopOrder } from '../items/logic/stopOrder.ts';
+import { closeOrder } from '../items/tables/itemTable.ts';
 import { findWorkerLimit } from '../people/logic/workerLimit.ts';
 import type { Player } from '../players/types/playerTypes.ts';
 import { isResearched } from '../research/logic/studies.ts';
@@ -56,7 +58,7 @@ export class Buildings {
   /**
    * Removes a building of a player, also while it is under construction. The others stay, even if they
    * are now far from the rest: the distance only matters when building. Its workers are free again.
-   * What was being studied there is lost, but not what the player already knows.
+   * What was being studied there is lost, but not what the player already knows. What was being made is cancelled.
    */
   async demolish(database: PrismaClient, player: Player, buildingId: string, now = new Date()): Promise<void> {
     await database.$transaction(async (transaction) => {
@@ -66,8 +68,10 @@ export class Buildings {
       if (type === undefined) throw new GameError('buildingNotFound');
       if (type === this.world.rules.cities.firstBuilding.id) throw new GameError('cannotDemolish');
 
+      const stopped = stopOrder(city, this.world.rules.itemTypes, buildingId, now);
       // What it made until now stays in the city.
       await saveStock(transaction, city);
+      if (stopped) await closeOrder(transaction, city.id, stopped);
       await deleteStudy(transaction, buildingId, now);
       await deleteBuilding(transaction, buildingId);
     });

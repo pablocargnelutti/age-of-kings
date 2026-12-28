@@ -1,4 +1,5 @@
 import type { CityEconomy as EconomyAnswer } from '../../../server/src/game/cities/types/cityTypes.ts';
+import type { CraftPlace as CraftPlaceAnswer } from '../../../server/src/game/items/types/itemTypes.ts';
 import type { StudyPlace as StudyPlaceAnswer } from '../../../server/src/game/research/types/researchTypes.ts';
 import { requestAsPlayer } from './http.ts';
 
@@ -10,11 +11,17 @@ export interface StudyPlace extends Omit<StudyPlaceAnswer, 'current'> {
   current: { research: string; finishesAt: number } | undefined;
 }
 
-export interface CityEconomy extends Omit<EconomyAnswer, 'secondsToNextChange' | 'studyPlaces'> {
+export interface CraftPlace extends Omit<CraftPlaceAnswer, 'current'> {
+  /** What is being made, and when the last one ends in milliseconds of `Date.now()` in this browser. */
+  current: (Omit<NonNullable<CraftPlaceAnswer['current']>, 'secondsLeft'> & { finishesAt: number }) | undefined;
+}
+
+export interface CityEconomy extends Omit<EconomyAnswer, 'secondsToNextChange' | 'studyPlaces' | 'craftPlaces'> {
   studyPlaces: StudyPlace[];
+  craftPlaces: CraftPlace[];
   /** When its amounts were counted, in milliseconds of `Date.now()` in this browser. */
   countedAt: number;
-  /** When a building or a research is finished and the rest is no longer true. `undefined` if there is none. */
+  /** When a building, a research or an item is finished and the rest is no longer true. `undefined` if there is none. */
   changesAt: number | undefined;
 }
 
@@ -34,7 +41,7 @@ export function stockAt({ stock, countedAt }: CityEconomy, resource: string, now
 }
 
 /** Changes the seconds left for the moments when things end. */
-export function readEconomy({ secondsToNextChange, studyPlaces, ...economy }: EconomyAnswer): CityEconomy {
+export function readEconomy({ secondsToNextChange, studyPlaces, craftPlaces, ...economy }: EconomyAnswer): CityEconomy {
   const countedAt = Date.now();
   const changesAt = secondsToNextChange === null ? undefined : countedAt + secondsToNextChange * 1000;
   return {
@@ -43,6 +50,11 @@ export function readEconomy({ secondsToNextChange, studyPlaces, ...economy }: Ec
       ...place,
       current: current ? { research: current.research, finishesAt: countedAt + current.secondsLeft * 1000 } : undefined,
     })),
+    craftPlaces: craftPlaces.map(({ current, ...place }) => {
+      if (!current) return { ...place, current: undefined };
+      const { secondsLeft, ...order } = current;
+      return { ...place, current: { ...order, finishesAt: countedAt + secondsLeft * 1000 } };
+    }),
     countedAt,
     changesAt,
   };

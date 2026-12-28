@@ -24,6 +24,8 @@ const economy: CityEconomy = {
   stock: [{ resource: 'wood', amount: 40, capacity: 100, perMinute: 60 }],
   workplaces: [],
   studyPlaces: [busy, idle],
+  craftPlaces: [],
+  items: [],
   researched: ['tools'],
   buildingTypes: [],
   countedAt: 0,

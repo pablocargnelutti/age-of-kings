@@ -1,4 +1,5 @@
 import { improveBuilding } from '../../buildings/logic/improveBuilding.ts';
+import { countItems, describeCraftPlaces, findNextItemTime } from '../../items/logic/orders.ts';
 import { countFreePeople, describeWorkplaces } from '../../people/logic/workforce.ts';
 import { describeStudyPlaces } from '../../research/logic/studies.ts';
 import { describeStock } from '../../resources/logic/production.ts';
@@ -9,9 +10,10 @@ import type { CityEconomy } from '../types/cityTypes.ts';
 
 /** What the player of a city sees of it. Each module describes its own part. */
 export function describeEconomy(city: CityState, rules: GameRules, now: Date): CityEconomy {
-  const { buildings, stock, research, effects } = city;
-  const waits = [...buildings, ...research]
-    .map(({ finishedAt }) => secondsUntil(finishedAt, now))
+  const { buildings, stock, research, effects, orders } = city;
+  const ends = [...buildings, ...research].map(({ finishedAt }) => finishedAt);
+  const waits = [...ends, ...orders.map((order) => findNextItemTime(order, now))]
+    .map((end) => secondsUntil(end, now))
     .filter((wait) => wait > 0);
   return {
     people: rules.cities.people,
@@ -19,6 +21,8 @@ export function describeEconomy(city: CityState, rules: GameRules, now: Date): C
     stock: describeStock(stock, buildings, effects, now),
     workplaces: describeWorkplaces(city, now),
     studyPlaces: describeStudyPlaces(city, rules.researchTypes, now),
+    items: countItems(city, rules.itemTypes, now),
+    craftPlaces: describeCraftPlaces(city, rules.itemTypes, now),
     researched: research.filter(({ finishedAt }) => finishedAt <= now).map((known) => known.research),
     buildingTypes: rules.buildingTypes.map((type) => improveBuilding(type, effects, now)),
     secondsToNextChange: waits.length > 0 ? Math.min(...waits) : null,

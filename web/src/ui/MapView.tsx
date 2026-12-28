@@ -11,6 +11,7 @@ import { PlacementBar } from './buildings/PlacementBar.tsx';
 import { useEconomy } from './cities/useEconomy.ts';
 import { Hud } from './hud/Hud.tsx';
 import type { HudGame } from './hud/hudTypes.ts';
+import { CraftPopup } from './items/CraftPopup.tsx';
 import { TilePanel } from './map/TilePanel.tsx';
 import { ResearchPopup } from './research/ResearchPopup.tsx';
 import { ResourceBar } from './resources/ResourceBar.tsx';
@@ -35,6 +36,8 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
   const [buildProblem, setBuildProblem] = useState<GameProblem | 'noAnswer'>();
   /** The building whose research is open. */
   const [studyingAt, setStudyingAt] = useState<string>();
+  /** The building where the player is choosing what to make. */
+  const [craftingAt, setCraftingAt] = useState<string>();
   /** While the server answers, another click does not build again. */
   const isBuilding = useRef(false);
   const hasCity = world.cities.some((city) => city.playerId === playerId);
@@ -134,12 +137,14 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
           buildingTypes={(economy ?? world).buildingTypes}
           resources={world.resources}
           researchTypes={world.researchTypes}
+          itemTypes={world.itemTypes}
           canDemolish={
             selection.building.city.playerId === playerId && selection.building.building.type !== world.firstBuilding
           }
           economy={economy}
           onEconomyChange={update}
           onOpenResearch={() => setStudyingAt(selection.building.building.id)}
+          onOpenCrafting={() => setCraftingAt(selection.building.building.id)}
           onDemolished={() => {
             refresh();
             scene.current?.removeBuilding(selection.building.building.id);
@@ -161,6 +166,9 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
       {hasCity && !placement && <Hud game={game} />}
       {studyingAt !== undefined && (
         <ResearchPopup game={game} buildingId={studyingAt} onClose={() => setStudyingAt(undefined)} />
+      )}
+      {craftingAt !== undefined && (
+        <CraftPopup game={game} buildingId={craftingAt} onClose={() => setCraftingAt(undefined)} />
       )}
       <div className="navigation">
         <button type="button" title="Turn (Q)" aria-label="Turn clockwise" onClick={() => scene.current?.turn(1)}>

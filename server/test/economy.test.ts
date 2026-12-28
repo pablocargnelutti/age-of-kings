@@ -105,6 +105,8 @@ test('a new city has its people free and its starting stock', async () => {
     ],
     workplaces: [],
     studyPlaces: [{ buildingId: center!.id, buildingType: 'townCenter', current: null }],
+    items: ['axe', 'bow', 'hoe', 'statue'].map((item) => ({ item, amount: 0 })),
+    craftPlaces: [{ buildingId: center!.id, buildingType: 'townCenter', current: null }],
     researched: [],
     buildingTypes,
     secondsToNextChange: null,

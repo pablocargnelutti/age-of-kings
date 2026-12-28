@@ -1,5 +1,6 @@
 import { Buildings } from './buildings/Buildings.ts';
 import { Cities } from './cities/Cities.ts';
+import { Items } from './items/Items.ts';
 import type { GameMap } from './map/GameMap.ts';
 import { People } from './people/People.ts';
 import { Research } from './research/Research.ts';
@@ -13,6 +14,7 @@ export class Game {
   readonly buildings: Buildings;
   readonly people: People;
   readonly research: Research;
+  readonly items: Items;
 
   /** Fails if the rules do not make sense together, or with the map. */
   constructor(map: GameMap, rules: GameRules) {
@@ -23,5 +25,6 @@ export class Game {
     this.buildings = new Buildings(world);
     this.people = new People(world);
     this.research = new Research(world);
+    this.items = new Items(world);
   }
 }

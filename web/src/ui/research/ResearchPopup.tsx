@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import type { CitiesSummary } from '../../api/cityApi.ts';
-import { type CityEconomy, stockAt } from '../../api/economyApi.ts';
-import { getGameProblem } from '../../api/gameProblems.ts';
+import type { CityEconomy } from '../../api/economyApi.ts';
 import { cancelResearch, type ResearchEffect, type ResearchType, startResearch } from '../../api/researchApi.ts';
 import { HudPopup } from '../hud/HudPopup.tsx';
 import type { HudGame, HudPopupProps } from '../hud/hudTypes.ts';
-import { ResourceIcon } from '../resources/ResourceIcon.tsx';
+import { Cost } from '../resources/Cost.tsx';
 import { formatDuration } from '../shared/formatDuration.ts';
 import { nameOf } from '../shared/names.ts';
 import { GAME_PROBLEMS } from '../shared/problemTexts.ts';
+import { useEconomyRequest } from '../shared/useEconomyRequest.ts';
 import { useNow } from '../shared/useNow.ts';
 import { ResearchIcon } from './ResearchIcon.tsx';
 import { arrangeInSteps, findResearchState, type ResearchState } from './researchState.ts';
@@ -22,27 +22,13 @@ export interface ResearchPopupProps extends HudPopupProps {
 export function ResearchPopup({ game, buildingId, onClose }: ResearchPopupProps) {
   const { world, economy, updateEconomy } = game;
   const now = useNow(true);
-  const [isWaiting, setIsWaiting] = useState(false);
-  const [problem, setProblem] = useState<string>();
+  const { send, isWaiting, problem } = useEconomyRequest(updateEconomy);
 
   const place = economy?.studyPlaces.find((other) => other.buildingId === buildingId);
   const types = world.researchTypes.filter(({ studiedAt }) => !place || studiedAt === place.buildingType);
   // In a single building, the steps before it would not be there.
   const steps = place ? [types] : arrangeInSteps(types);
   const title = place ? `Research: ${nameOf(world.buildingTypes, place.buildingType)}` : 'Research';
-
-  const send = async (request: () => Promise<CityEconomy>) => {
-    setIsWaiting(true);
-    setProblem(undefined);
-    try {
-      updateEconomy(await request());
-    } catch (error) {
-      console.error(error);
-      setProblem(GAME_PROBLEMS[getGameProblem(error) ?? 'noAnswer']);
-    } finally {
-      setIsWaiting(false);
-    }
-  };
 
   return (
     <HudPopup title={title} onClose={onClose}>
@@ -112,14 +98,7 @@ function ResearchCard({ type, state, game, economy, now, isWaiting, onStart, onC
       </ul>
       {state.kind !== 'done' && state.kind !== 'current' && (
         <>
-          <p className="cost">
-            {Object.entries(type.cost).map(([resource, price]) => (
-              <span key={resource} className={stockAt(economy, resource, now) < price ? 'is-missing' : undefined}>
-                <ResourceIcon resources={resources} id={resource} />
-                {price} {nameOf(resources, resource).toLowerCase()}
-              </span>
-            ))}
-          </p>
+          <Cost cost={type.cost} resources={resources} economy={economy} now={now} />
           <p>
             {formatDuration(type.researchSeconds)}
             {type.researchers > 0 && `, ${type.researchers} ${type.researchers === 1 ? 'person' : 'people'}`}

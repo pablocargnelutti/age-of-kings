@@ -1,4 +1,5 @@
 import { BuildingsPopup } from '../buildings/BuildingsPopup.tsx';
+import { InventoryPopup } from '../items/InventoryPopup.tsx';
 import { ResearchPopup } from '../research/ResearchPopup.tsx';
 import type { HudOption } from './hudTypes.ts';
 
@@ -25,5 +26,16 @@ export const HUD_OPTIONS: HudOption[] = [
       </svg>
     ),
     Popup: ResearchPopup,
+  },
+  {
+    id: 'inventory',
+    label: 'Inventory',
+    key: { code: 'KeyI', name: 'I' },
+    icon: (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M8 6V5c0-2 1.500-3 4-3s4 1 4 3v1c2.500.5 4 2.500 4 5v2h-6v-1.500h-4V13H4v-2c0-2.500 1.500-4.500 4-5zm2-.3h4V5c0-.7-.7-1-2-1s-2 .3-2 1zM4 15h6v2h4v-2h6v7H4z" />
+      </svg>
+    ),
+    Popup: InventoryPopup,
   },
 ];

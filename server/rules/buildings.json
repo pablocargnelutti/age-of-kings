@@ -85,5 +85,16 @@
     "buildSeconds": 240,
     "requires": ["education"],
     "cost": { "wood": 120 }
+  },
+  {
+    "id": "armory",
+    "name": "Armory",
+    "model": "workshop",
+    "buildable": true,
+    "size": { "x": 3, "y": 3 },
+    "terrains": ["valley", "snow"],
+    "buildSeconds": 240,
+    "requires": ["carpentry"],
+    "cost": { "wood": 100 }
   }
 ]

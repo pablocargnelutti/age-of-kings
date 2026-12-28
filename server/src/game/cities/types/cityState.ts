@@ -1,3 +1,4 @@
+import type { CraftOrder, ItemAmounts } from '../../items/types/itemTypes.ts';
 import type { MapPlace } from '../../map/types/mapTypes.ts';
 import type { PlayerResearch, TimedEffect } from '../../research/types/researchTypes.ts';
 import type { Amounts, StockBuilding } from '../../resources/types/resourceTypes.ts';
@@ -12,6 +13,10 @@ export interface CityState extends MapPlace {
   /** What its player has studied, also what is not finished yet. */
   research: PlayerResearch[];
   effects: TimedEffect[];
+  /** The finished items, without the ones of `orders`. */
+  items: ItemAmounts;
+  /** What its buildings are making, also what is already finished but still not in `items`. */
+  orders: CraftOrder[];
 }
 
 export interface CityBuilding extends StockBuilding {
