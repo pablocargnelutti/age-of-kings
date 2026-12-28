@@ -1,0 +1,82 @@
+[
+  {
+    "id": "basicTools",
+    "name": "Basic tools",
+    "description": "The first step towards everything else.",
+    "icon": "hammer",
+    "studiedAt": "townCenter",
+    "cost": { "food": 50 },
+    "researchSeconds": 120,
+    "researchers": 2
+  },
+  {
+    "id": "cropRotation",
+    "name": "Crop rotation",
+    "description": "The fields rest by turns.",
+    "icon": "wheat",
+    "studiedAt": "farm",
+    "requires": ["basicTools"],
+    "cost": { "food": 100 },
+    "researchSeconds": 300,
+    "researchers": 2,
+    "effects": [{ "type": "production", "resource": "food", "percent": 20 }]
+  },
+  {
+    "id": "betterAxes",
+    "name": "Better axes",
+    "description": "Each tree falls with fewer blows.",
+    "icon": "axe",
+    "studiedAt": "lumberCamp",
+    "requires": ["basicTools"],
+    "cost": { "food": 80, "wood": 40 },
+    "researchSeconds": 300,
+    "researchers": 2,
+    "effects": [{ "type": "production", "resource": "wood", "percent": 20 }]
+  },
+  {
+    "id": "carpentry",
+    "name": "Carpentry",
+    "description": "Beams that fit at the first try.",
+    "icon": "saw",
+    "studiedAt": "workshop",
+    "requires": ["basicTools"],
+    "cost": { "food": 100, "wood": 80 },
+    "researchSeconds": 300,
+    "researchers": 2,
+    "effects": [{ "type": "buildTime", "percent": -20 }]
+  },
+  {
+    "id": "stockpiling",
+    "name": "Stockpiling",
+    "description": "Dry shelves, and everything in its place.",
+    "icon": "chest",
+    "studiedAt": "workshop",
+    "requires": ["carpentry"],
+    "cost": { "wood": 150 },
+    "researchSeconds": 480,
+    "researchers": 2,
+    "effects": [{ "type": "storage", "percent": 25 }]
+  },
+  {
+    "id": "watchkeeping",
+    "name": "Watchkeeping",
+    "description": "Somebody always looks at the horizon.",
+    "icon": "tower",
+    "studiedAt": "workshop",
+    "requires": ["carpentry"],
+    "cost": { "food": 120, "wood": 100 },
+    "researchSeconds": 480,
+    "researchers": 2
+  },
+  {
+    "id": "education",
+    "name": "Education",
+    "description": "What one person knows, many can learn.",
+    "icon": "book",
+    "studiedAt": "townCenter",
+    "requires": ["carpentry"],
+    "cost": { "food": 200, "wood": 100 },
+    "researchSeconds": 600,
+    "researchers": 2
+  }
+]

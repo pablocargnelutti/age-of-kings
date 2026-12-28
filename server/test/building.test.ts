@@ -3,13 +3,14 @@ import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { createHttpServer } from '../src/connections/http/httpServer.ts';
 import type { PrismaClient } from '../src/database/database.ts';
-import type { Cities } from '../src/game/cities/Cities.ts';
-import type { Building, BuildingRequest, CityProblem } from '../src/game/cities/cityTypes.ts';
-import { getFootprint, measureGap } from '../src/game/cities/placement.ts';
+import { getFootprint, measureGap } from '../src/game/buildings/logic/placement.ts';
+import type { Building, BuildingRequest } from '../src/game/buildings/types/buildingTypes.ts';
+import type { Game } from '../src/game/Game.ts';
+import type { GameProblem } from '../src/game/GameError.ts';
 import { GameMap } from '../src/game/map/GameMap.ts';
 import { createPlayer } from '../src/game/players/players.ts';
-import type { Player } from '../src/game/players/playerTypes.ts';
-import { loadCities } from './loadCities.ts';
+import type { Player } from '../src/game/players/types/playerTypes.ts';
+import { loadGame } from './loadGame.ts';
 import { clearDatabase, openTestDatabase } from './testDatabase.ts';
 
 const SIZE = 60;
@@ -40,18 +41,18 @@ function createMap(): GameMap {
 }
 
 let database: PrismaClient;
-let cities: Cities;
+let game: Game;
 let ana: Player;
 
 before(async () => {
   database = await openTestDatabase('building');
-  cities = await loadCities(createMap(), { minDistanceBetweenCities: 10 });
+  game = await loadGame(createMap(), { minDistanceBetweenCities: 10 });
 });
 
 beforeEach(async () => {
   await clearDatabase(database);
   ana = await addPlayer('Ana');
-  await cities.settle(database, ana, () => 0);
+  await game.cities.settle(database, ana, () => 0);
 });
 
 after(() => database?.$disconnect());
@@ -65,21 +66,21 @@ function house(x: number, y: number): BuildingRequest {
   return { type: 'house', x, y, turn: 0 };
 }
 
-async function assertRejected(request: BuildingRequest, problem: CityProblem, player = ana): Promise<void> {
-  await assert.rejects(cities.build(database, player, request), { name: 'CityError', problem });
+async function assertRejected(request: BuildingRequest, problem: GameProblem, player = ana): Promise<void> {
+  await assert.rejects(game.buildings.build(database, player, request), { name: 'GameError', problem });
 }
 
 test('a building is under construction until its time passes', async () => {
-  const built = await cities.build(database, ana, { ...house(15, 20), turn: 3 }, NOW);
-  assert.deepEqual(built, { id: built.id, type: 'house', x: 15, y: 20, turn: 3, secondsLeft: 60 });
+  const built = await game.buildings.build(database, ana, { ...house(15, 20), turn: 3 }, NOW);
+  assert.deepEqual(built, { id: built.id, type: 'house', x: 15, y: 20, turn: 3, secondsLeft: 60, buildSeconds: 60 });
 
   const finishAt = (date: Date) => database.building.update({ where: { id: built.id }, data: { finishedAt: date } });
   await finishAt(new Date(Date.now() + 15_000));
-  const [, building] = (await cities.getSummary(database)).cities[0]!.buildings;
+  const [, building] = (await game.cities.getSummary(database)).cities[0]!.buildings;
   assert.ok(building!.secondsLeft > 0 && building!.secondsLeft <= 15);
 
   await finishAt(new Date(Date.now() - 1));
-  const [, finished] = (await cities.getSummary(database)).cities[0]!.buildings;
+  const [, finished] = (await game.cities.getSummary(database)).cities[0]!.buildings;
   assert.equal(finished!.secondsLeft, 0);
 });
 
@@ -90,13 +91,13 @@ test('leaves from 1 to 3 free tiles to the closest building of the city', async 
   // Diagonally it counts the same.
   await assertRejected(house(16, 16), 'tooClose');
   await assertRejected(house(12, 12), 'tooFar');
-  await cities.build(database, ana, house(13, 13));
+  await game.buildings.build(database, ana, house(13, 13));
 });
 
 test('the city grows from any of its buildings', async () => {
   await assertRejected(house(8, 20), 'tooFar');
-  await cities.build(database, ana, house(13, 20));
-  await cities.build(database, ana, house(8, 20));
+  await game.buildings.build(database, ana, house(13, 20));
+  await game.buildings.build(database, ana, house(8, 20));
 });
 
 test('rejects water, resources and the outside of the map', async () => {
@@ -113,46 +114,46 @@ test('rejects what cannot be built', async () => {
 
 test('the buildings of others are in the way, but do not extend the city', async () => {
   const ben = await addPlayer('Ben');
-  await cities.settle(database, ben);
+  await game.cities.settle(database, ben);
   await assertRejected(house(38, 20), 'tooClose');
   await assertRejected(house(31, 20), 'tooFar');
-  await cities.build(database, ben, house(31, 20));
+  await game.buildings.build(database, ben, house(31, 20));
 });
 
 test('two requests at once cannot take the same place', async () => {
-  const results = await Promise.allSettled([1, 2, 3].map(() => cities.build(database, ana, house(15, 20))));
+  const results = await Promise.allSettled([1, 2, 3].map(() => game.buildings.build(database, ana, house(15, 20))));
   assert.equal(results.filter(({ status }) => status === 'fulfilled').length, 1);
   assert.equal(await database.building.count(), 2);
 });
 
 test('demolishing frees the place, also during the construction', async () => {
-  const built = await cities.build(database, ana, house(15, 20));
-  await cities.demolish(database, ana, built.id);
+  const built = await game.buildings.build(database, ana, house(15, 20));
+  await game.buildings.demolish(database, ana, built.id);
   assert.equal(await database.building.count(), 1);
-  await cities.build(database, ana, house(15, 20));
+  await game.buildings.build(database, ana, house(15, 20));
 });
 
 test('the rest of the city stays when a building in the middle is demolished', async () => {
-  const middle = await cities.build(database, ana, house(13, 20));
-  const far = await cities.build(database, ana, house(8, 20));
-  await cities.demolish(database, ana, middle.id);
-  const { buildings } = (await cities.getSummary(database)).cities[0]!;
+  const middle = await game.buildings.build(database, ana, house(13, 20));
+  const far = await game.buildings.build(database, ana, house(8, 20));
+  await game.buildings.demolish(database, ana, middle.id);
+  const { buildings } = (await game.cities.getSummary(database)).cities[0]!;
   assert.deepEqual(buildings.map(({ id }) => id).slice(1), [far.id]);
 });
 
 test('nobody demolishes the center of a city, or what belongs to others', async () => {
-  const [center] = (await cities.getSummary(database)).cities[0]!.buildings;
-  await assert.rejects(cities.demolish(database, ana, center!.id), { problem: 'cannotDemolish' });
+  const [center] = (await game.cities.getSummary(database)).cities[0]!.buildings;
+  await assert.rejects(game.buildings.demolish(database, ana, center!.id), { problem: 'cannotDemolish' });
 
-  const built = await cities.build(database, ana, house(15, 20));
+  const built = await game.buildings.build(database, ana, house(15, 20));
   const ben = await addPlayer('Ben');
-  await cities.settle(database, ben);
-  await assert.rejects(cities.demolish(database, ben, built.id), { problem: 'buildingNotFound' });
+  await game.cities.settle(database, ben);
+  await assert.rejects(game.buildings.demolish(database, ben, built.id), { problem: 'buildingNotFound' });
   assert.equal(await database.building.count({ where: { id: built.id } }), 1);
 });
 
 test('a quarter of a turn swaps the sides of a building', async () => {
-  const [type] = (await cities.getSummary(database)).buildingTypes;
+  const [type] = (await game.cities.getSummary(database)).buildingTypes;
   const long = { ...type!, size: { x: 5, y: 2 } };
   assert.deepEqual(getFootprint(long, { x: 1, y: 1, turn: 2 }), { x: 1, y: 1, width: 5, height: 2 });
   assert.deepEqual(getFootprint(long, { x: 1, y: 1, turn: 1 }), { x: 1, y: 1, width: 2, height: 5 });
@@ -167,7 +168,7 @@ test('measures the gap between edges', () => {
 
 test('answers with the new building, or with the problem', async () => {
   const map = createMap();
-  const server = createHttpServer({ map, cities, database, secureCookies: false });
+  const server = createHttpServer({ game, database, secureCookies: false });
   const signUp = await server.inject({
     method: 'POST',
     url: '/api/accounts',

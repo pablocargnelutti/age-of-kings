@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { Building, CitiesSummary } from '../api/cityApi.ts';
+import type { Building, BuildingType } from '../api/buildingApi.ts';
+import type { CitiesSummary } from '../api/cityApi.ts';
 import {
   fetchChunk,
   type MapOverview,
@@ -7,25 +8,25 @@ import {
   type Passability,
   type Terrain,
 } from '../api/mapApi.ts';
-import { BuildingPlacer, type Placement } from './BuildingPlacer.ts';
-import { CityLabels } from './CityLabels.ts';
-import { CityModels, type PlacedBuilding } from './CityModels.ts';
-import { FrameCounter } from './FrameCounter.ts';
-import { GroundCalculator } from './GroundCalculator.ts';
-import { GroundShape, highestGround, isBlocked } from './GroundShape.ts';
-import type { GroundAnswer } from './groundWorkerMessages.ts';
-import { findGround } from './groundPicker.ts';
-import type { MapAssets } from './mapAssets.ts';
-import { MapCamera } from './MapCamera.ts';
-import { Minimap } from './Minimap.ts';
-import { createPavingTexels, findPavedTiles, type TileSet } from './paving.ts';
-import { ResourceModels } from './resourceMeshes.ts';
-import { Sun } from './Sun.ts';
-import { TapListener } from './TapListener.ts';
-import { createGround, type Ground } from './terrainMesh.ts';
-import { TileMarker } from './TileMarker.ts';
-import { chunkKey, TileStore } from './TileStore.ts';
-import { Water } from './Water.ts';
+import { BuildingPlacer, type Placement } from './buildings/BuildingPlacer.ts';
+import { CityLabels } from './buildings/CityLabels.ts';
+import { CityModels, type PlacedBuilding } from './buildings/CityModels.ts';
+import { createPavingTexels, findPavedTiles, type TileSet } from './buildings/paving.ts';
+import { GroundCalculator } from './ground/GroundCalculator.ts';
+import { findGround } from './ground/groundPicker.ts';
+import { GroundShape, highestGround, isBlocked } from './ground/GroundShape.ts';
+import type { GroundAnswer } from './ground/groundWorkerMessages.ts';
+import { createGround, type Ground } from './ground/terrainMesh.ts';
+import { chunkKey, TileStore } from './ground/TileStore.ts';
+import { Water } from './ground/Water.ts';
+import { ResourceModels } from './nature/ResourceModels.ts';
+import type { MapAssets } from './shared/mapAssets.ts';
+import { FrameCounter } from './view/FrameCounter.ts';
+import { MapCamera } from './view/MapCamera.ts';
+import { Minimap } from './view/Minimap.ts';
+import { Sun } from './view/Sun.ts';
+import { TapListener } from './view/TapListener.ts';
+import { TileMarker } from './view/TileMarker.ts';
 
 const RETRY_DELAY_MS = 3000;
 /** Part of each side of the screen, in pixels, where a new building would be hard to see. */
@@ -195,10 +196,10 @@ export class MapScene {
   }
 
   /** Shows a building that the player can move over the map. */
-  startPlacing(typeId: string): void {
+  startPlacing(type: BuildingType): void {
     this.clearSelection();
     const { x, y } = this.mapCamera.view();
-    this.placer.start(typeId, x, y, this.heightAt);
+    this.placer.start(type, x, y, this.heightAt);
     this.showPlacement();
     this.handlePlacementChange();
   }

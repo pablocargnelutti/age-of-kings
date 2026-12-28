@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatDuration } from '../src/ui/formatDuration.ts';
+import { formatDuration } from '../src/ui/shared/formatDuration.ts';
 
 test('writes the two biggest parts of a time', () => {
   const written = [0, 0.2, 59, 60, 90, 3600, 3661, 187_200, 86_399].map(formatDuration);

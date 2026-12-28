@@ -5,7 +5,7 @@ import type {
   SignInRequest,
   SignUpRequest,
 } from '../../../server/src/connections/http/sessionTypes.ts';
-import type { Player } from '../../../server/src/game/players/playerTypes.ts';
+import type { Player } from '../../../server/src/game/players/types/playerTypes.ts';
 import { HttpError, requestJson } from './http.ts';
 
 export type { Player, SignInProblem, SignInRequest, SignUpRequest };

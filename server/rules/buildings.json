@@ -27,6 +27,7 @@
     "size": { "x": 3, "y": 3 },
     "terrains": ["valley", "snow"],
     "buildSeconds": 180,
+    "requires": ["basicTools"],
     "cost": { "wood": 60 }
   },
   {
@@ -71,6 +72,18 @@
     "size": { "x": 2, "y": 2 },
     "terrains": ["valley", "snow"],
     "buildSeconds": 300,
+    "requires": ["watchkeeping"],
     "cost": { "wood": 80 }
+  },
+  {
+    "id": "school",
+    "name": "School",
+    "model": "workshop",
+    "buildable": true,
+    "size": { "x": 3, "y": 3 },
+    "terrains": ["valley", "snow"],
+    "buildSeconds": 240,
+    "requires": ["education"],
+    "cost": { "wood": 120 }
   }
 ]

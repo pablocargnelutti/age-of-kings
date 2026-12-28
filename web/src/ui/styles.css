@@ -440,6 +440,138 @@ body {
   font-size: 0.85rem;
 }
 
+.research-steps,
+.research-list,
+.research-card .gains {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A line between each step and the next one. */
+.research-steps > li + li {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 2px solid rgb(242 193 78 / 35%);
+}
+
+.research-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.research-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 8%);
+  font-size: 0.85rem;
+}
+
+.research-card.is-current {
+  border-color: #f2c14e;
+}
+
+.research-card.is-done {
+  border-color: rgb(143 220 106 / 55%);
+}
+
+.research-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.research-card h3 svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  fill: #f2c14e;
+}
+
+.research-card.is-locked h3 svg {
+  fill: #8c9aa8;
+}
+
+.research-card p {
+  margin: 0;
+  color: #c9d6e2;
+}
+
+.research-card .cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+
+.research-card .cost span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.research-card .cost svg {
+  width: 18px;
+  height: 18px;
+}
+
+.research-card .is-missing,
+.research-problem {
+  color: #ffab9f;
+}
+
+.research-card .done {
+  color: #8fdc6a;
+}
+
+.research-card progress {
+  width: 100%;
+  height: 8px;
+  accent-color: #f2c14e;
+}
+
+.research-card .actions {
+  display: flex;
+  gap: 8px;
+}
+
+.research-card button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  color: #1d2a36;
+  background: #f2c14e;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* The buttons of a row are at the same height. */
+.research-card > button {
+  margin-top: auto;
+}
+
+.research-card button.secondary {
+  color: #fff;
+  background: rgb(255 255 255 / 14%);
+}
+
+.research-card button.danger {
+  color: #fff;
+  background: #a63a32;
+}
+
+.research-card button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 /* The bar at the bottom can be as wide as the screen, so everything else goes above it. */
 @media (width < 960px) {
   /* At the top there is only room for the name of the map and the player. */

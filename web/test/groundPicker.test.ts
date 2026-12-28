@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { findGround } from '../src/map/groundPicker.ts';
-import { SEA_LEVEL } from '../src/map/GroundShape.ts';
+import { findGround } from '../src/map/ground/groundPicker.ts';
+import { SEA_LEVEL } from '../src/map/ground/GroundShape.ts';
 
 /** A line of sight with the tilt of the camera, towards smaller x, that passes over `x` at height 0. */
 function sightTo(x: number): THREE.Ray {

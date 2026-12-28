@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { createHttpServer } from '../src/connections/http/httpServer.ts';
 import type { PrismaClient } from '../src/database/database.ts';
-import type { Cities } from '../src/game/cities/Cities.ts';
-import type { Building, BuildingRequest, BuildingType, CityEconomy, CityProblem } from '../src/game/cities/cityTypes.ts';
-import { countStock, measureProduction } from '../src/game/cities/production.ts';
+import type { Building, BuildingRequest, BuildingType } from '../src/game/buildings/types/buildingTypes.ts';
+import type { CityEconomy } from '../src/game/cities/types/cityTypes.ts';
+import type { Game } from '../src/game/Game.ts';
+import type { GameProblem } from '../src/game/GameError.ts';
 import { GameMap } from '../src/game/map/GameMap.ts';
 import { createPlayer } from '../src/game/players/players.ts';
-import type { Player } from '../src/game/players/playerTypes.ts';
-import { loadCities } from './loadCities.ts';
+import type { Player } from '../src/game/players/types/playerTypes.ts';
+import { countStock, measureProduction } from '../src/game/resources/logic/production.ts';
+import { loadGame } from './loadGame.ts';
 import { clearDatabase, openTestDatabase } from './testDatabase.ts';
 
 const SIZE = 100;
@@ -44,19 +46,19 @@ function createMap(): GameMap {
 }
 
 let database: PrismaClient;
-let cities: Cities;
+let game: Game;
 let ana: Player;
 
 before(async () => {
   database = await openTestDatabase('economy');
-  cities = await loadCities(createMap());
+  game = await loadGame(createMap());
 });
 
 beforeEach(async () => {
   await clearDatabase(database);
   const account = await database.account.create({ data: { email: 'ana@example.com', passwordHash: '' } });
   ana = await createPlayer(database, account.id, 'Ana');
-  await cities.settle(database, ana);
+  await game.cities.settle(database, ana);
   await database.city.updateMany({ data: { stockCountedAt: START } });
   await database.building.updateMany({ data: { finishedAt: START } });
 });
@@ -71,20 +73,20 @@ const FARM: BuildingRequest = { type: 'farm', x: 38, y: 26, turn: 0 };
 const CAMP: BuildingRequest = { type: 'lumberCamp', x: 50, y: 11, turn: 0 };
 
 function build(request: BuildingRequest, minutes = 0): Promise<Building> {
-  return cities.build(database, ana, request, minute(minutes));
+  return game.buildings.build(database, ana, request, minute(minutes));
 }
 
 function assign({ id }: Building, workers: number, minutes: number): Promise<CityEconomy> {
-  return cities.assignWorkers(database, ana, id, workers, minute(minutes));
+  return game.people.assignWorkers(database, ana, id, workers, minute(minutes));
 }
 
 async function amountOf(resource: string, minutes: number): Promise<number> {
-  const { stock } = await cities.getEconomy(database, ana, minute(minutes));
+  const { stock } = await game.cities.getEconomy(database, ana, minute(minutes));
   return stock.find((item) => item.resource === resource)!.amount;
 }
 
-async function assertProblem(action: Promise<unknown>, problem: CityProblem): Promise<void> {
-  await assert.rejects(action, { name: 'CityError', problem });
+async function assertProblem(action: Promise<unknown>, problem: GameProblem): Promise<void> {
+  await assert.rejects(action, { name: 'GameError', problem });
 }
 
 function assertNear(actual: number, expected: number): void {
@@ -92,7 +94,9 @@ function assertNear(actual: number, expected: number): void {
 }
 
 test('a new city has its people free and its starting stock', async () => {
-  assert.deepEqual(await cities.getEconomy(database, ana, minute(5)), {
+  const [center] = (await game.cities.getSummary(database)).cities[0]!.buildings;
+  const { buildingTypes } = await game.cities.getSummary(database);
+  assert.deepEqual(await game.cities.getEconomy(database, ana, minute(5)), {
     people: 10,
     freePeople: 10,
     stock: [
@@ -100,6 +104,9 @@ test('a new city has its people free and its starting stock', async () => {
       { resource: 'wood', amount: 100, capacity: 200, perMinute: 0 },
     ],
     workplaces: [],
+    studyPlaces: [{ buildingId: center!.id, buildingType: 'townCenter', current: null }],
+    researched: [],
+    buildingTypes,
     secondsToNextChange: null,
   });
 });
@@ -126,7 +133,7 @@ test('a farm makes food for the people who work in it, also while nobody looks',
 
 test('the stock stops at the capacity, which includes only finished buildings', async () => {
   const farm = await build(FARM);
-  const during = await cities.getEconomy(database, ana, minute(1));
+  const during = await game.cities.getEconomy(database, ana, minute(1));
   assert.equal(during.stock[0]!.capacity, 200);
   assert.deepEqual(during.workplaces, []);
   assert.equal(during.secondsToNextChange, 60);
@@ -145,6 +152,7 @@ test('counts apart the time before and after a building that makes room', () => 
     size: { x: 1, y: 1 },
     terrains: [],
     buildSeconds: 0,
+    requires: [],
     cost: {},
     storage: {},
     ...changes,
@@ -155,9 +163,9 @@ test('counts apart the time before and after a building that makes room', () => 
     { type: type({ storage: { food: 100 } }), finishedAt: minute(20), workers: 0 },
   ];
   // Full from minute 5 to 20, and then 10 per minute again.
-  assert.deepEqual(countStock({ food: 0 }, buildings, minute(0), minute(22)), { food: 70 });
+  assert.deepEqual(countStock({ food: 0 }, buildings, [], minute(0), minute(22)), { food: 70 });
   // What does not fit stays, but it does not grow.
-  assert.deepEqual(countStock({ food: 80 }, buildings, minute(0), minute(10)), { food: 80 });
+  assert.deepEqual(countStock({ food: 80 }, buildings, [], minute(0), minute(10)), { food: 80 });
 });
 
 test('rejects workers that do not fit, or that the city does not have', async () => {
@@ -170,7 +178,7 @@ test('rejects workers that do not fit, or that the city does not have', async ()
   await assertProblem(assign(camp, 3, 4), 'notEnoughPeople');
   assert.equal((await assign(camp, 2, 4)).freePeople, 0);
 
-  const [center] = (await cities.getSummary(database)).cities[0]!.buildings;
+  const [center] = (await game.cities.getSummary(database)).cities[0]!.buildings;
   await assertProblem(assign(center!, 1, 4), 'cannotWorkThere');
 });
 
@@ -217,14 +225,14 @@ test('a lumber camp admits one worker for each tree nearby', async () => {
 test('demolishing frees the workers and keeps what they made', async () => {
   const farm = await build(FARM);
   await assign(farm, 8, 2);
-  await cities.demolish(database, ana, farm.id, minute(1000));
-  const { freePeople, stock } = await cities.getEconomy(database, ana, minute(2000));
+  await game.buildings.demolish(database, ana, farm.id, minute(1000));
+  const { freePeople, stock } = await game.cities.getEconomy(database, ana, minute(2000));
   assert.equal(freePeople, 10);
   assert.deepEqual(stock[0], { resource: 'food', amount: 400, capacity: 200, perMinute: 0 });
 });
 
 test('the player sees their economy and changes it', async () => {
-  const server = createHttpServer({ map: createMap(), cities, database, secureCookies: false });
+  const server = createHttpServer({ game, database, secureCookies: false });
   await clearDatabase(database);
   const signUp = await server.inject({
     method: 'POST',

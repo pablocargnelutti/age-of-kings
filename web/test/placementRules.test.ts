@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { BuildingType } from '../src/api/cityApi.ts';
-import { findSpotProblem, findWorkerLimit, getFootprint, spotAround } from '../src/map/placementRules.ts';
-import { TileStore } from '../src/map/TileStore.ts';
+import type { BuildingType } from '../src/api/buildingApi.ts';
+import { findSpotProblem, findWorkerLimit, getFootprint, spotAround } from '../src/map/buildings/placementRules.ts';
+import { TileStore } from '../src/map/ground/TileStore.ts';
 
 const SIZE = 20;
-const house: BuildingType = { id: 'house', name: 'House', model: 'house', buildable: true, size: { x: 2, y: 2 }, terrains: ['valley'], buildSeconds: 60, cost: {}, storage: {} };
+const house: BuildingType = { id: 'house', name: 'House', model: 'house', buildable: true, size: { x: 2, y: 2 }, terrains: ['valley'], buildSeconds: 60, requires: [], cost: {}, storage: {} };
 const rules = { minGapBetweenBuildings: 1, maxGapBetweenBuildings: 3 };
 /** Covers from 8 to 11. */
 const center = { x: 8, y: 8, width: 4, height: 4 };
