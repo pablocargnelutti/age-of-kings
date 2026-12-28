@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import Fastify from 'fastify';
 import { mapRoutes } from '../src/connections/http/mapRoutes.ts';
 import type { GameMap } from '../src/game/map/GameMap.ts';
-import { loadMap } from '../src/game/map/mapLoader.ts';
-import type { MapChunk, MapOverview, MapSummary } from '../src/game/map/mapTypes.ts';
+import { loadMap } from '../src/game/map/GameMap.ts';
+import type { MapChunk, MapOverview, MapSummary } from '../src/game/map/types/mapTypes.ts';
 
 const mapsDirectory = path.join(import.meta.dirname, '../maps');
 

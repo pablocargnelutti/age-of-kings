@@ -1,4 +1,4 @@
-import type { Player, PlayerProblem } from '../../game/players/playerTypes.ts';
+import type { Player, PlayerProblem } from '../../game/players/types/playerTypes.ts';
 import type { AccountProblem, Credentials } from '../../users/accountTypes.ts';
 
 export interface SignUpRequest extends Credentials {

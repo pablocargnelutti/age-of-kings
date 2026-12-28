@@ -4,32 +4,32 @@ import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { createHttpServer } from '../src/connections/http/httpServer.ts';
 import { MAX_ATTEMPTS_PER_MINUTE } from '../src/connections/http/sessionRoutes.ts';
 import type { PrismaClient } from '../src/database/database.ts';
-import type { Cities } from '../src/game/cities/Cities.ts';
+import type { Game } from '../src/game/Game.ts';
 import type { GameMap } from '../src/game/map/GameMap.ts';
-import { loadMap } from '../src/game/map/mapLoader.ts';
+import { loadMap } from '../src/game/map/GameMap.ts';
 import { changePassword } from '../src/users/accounts.ts';
 import { resumeSession, SESSION_LENGTH, startSession } from '../src/users/sessions.ts';
-import { loadCities } from './loadCities.ts';
+import { loadGame } from './loadGame.ts';
 import { clearDatabase, openTestDatabase } from './testDatabase.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const ana = { email: 'ana@example.com', password: 'a long password', playerName: 'Ana' };
 
 let map: GameMap;
-let cities: Cities;
+let game: Game;
 let database: PrismaClient;
 let server: ReturnType<typeof createHttpServer>;
 
 before(async () => {
   map = await loadMap(path.join(import.meta.dirname, '../maps'), 'map1');
-  cities = await loadCities(map);
+  game = await loadGame(map);
   database = await openTestDatabase('sessions');
 });
 
 beforeEach(async () => {
   await clearDatabase(database);
   // A new server also forgets the attempts of the previous test.
-  server = createHttpServer({ map, cities, database, secureCookies: false });
+  server = createHttpServer({ game, database, secureCookies: false });
 });
 
 afterEach(() => server.close());

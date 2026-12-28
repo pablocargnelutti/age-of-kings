@@ -1,28 +1,9 @@
-import type { MapChunk, MapOverview, MapPlace, MapSummary, MapTile, Passability, Resource, Terrain } from './mapTypes.ts';
+import { readMapFolder } from './files/mapFolder.ts';
+import type { GameMapData, MapChunk, MapOverview, MapPlace, MapSummary, MapTile } from './types/mapTypes.ts';
 
 export const CHUNK_SIZE = 50;
 /** Longest side of the overview. A bigger map skips tiles to fit. */
 export const MAX_OVERVIEW_SIZE = 256;
-
-export interface GameMapData {
-  id: string;
-  name: string;
-  width: number;
-  height: number;
-  terrains: Terrain[];
-  passabilities: Passability[];
-  resources: Resource[];
-  /** One value per tile, row by row: a position in `terrains`. */
-  terrainLayer: Uint8Array;
-  /** One value per tile, row by row: a position in `passabilities`. */
-  passabilityLayer: Uint8Array;
-  /** One value per tile, row by row: a position in `resources`. */
-  resourceLayer: Uint8Array;
-  /** One value per tile, row by row: elevation in tiles. */
-  elevationLayer: Float32Array;
-  /** Where the cities of new players can appear. */
-  starts: MapPlace[];
-}
 
 /** The map as the game uses it: numbers in memory, with no trace of the images it came from. */
 export class GameMap {
@@ -116,4 +97,12 @@ export class GameMap {
       elevation: cut(this.data.elevationLayer).map((value) => Math.round(value * 100) / 100),
     };
   }
+}
+
+/**
+ * Builds a map from its folder. Throws a `GameFileError` that names the file, and the
+ * pixel when there is one, if anything in the folder is wrong.
+ */
+export async function loadMap(mapsDirectory: string, mapId: string): Promise<GameMap> {
+  return new GameMap(await readMapFolder(mapsDirectory, mapId));
 }

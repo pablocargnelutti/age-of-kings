@@ -2,15 +2,17 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { createHttpServer } from '../src/connections/http/httpServer.ts';
 import type { PrismaClient } from '../src/database/database.ts';
-import { checkResearch } from '../src/game/cities/checkResearch.ts';
-import type { Cities } from '../src/game/cities/Cities.ts';
-import type { Building, BuildingRequest, BuildingType, CityEconomy, CityProblem } from '../src/game/cities/cityTypes.ts';
-import { improveBuilding } from '../src/game/cities/improveBuilding.ts';
+import { improveBuilding } from '../src/game/buildings/logic/improveBuilding.ts';
+import type { Building, BuildingRequest, BuildingType } from '../src/game/buildings/types/buildingTypes.ts';
+import type { CityEconomy } from '../src/game/cities/types/cityTypes.ts';
+import type { Game } from '../src/game/Game.ts';
+import type { GameProblem } from '../src/game/GameError.ts';
 import { GameMap } from '../src/game/map/GameMap.ts';
 import { createPlayer } from '../src/game/players/players.ts';
-import type { Player } from '../src/game/players/playerTypes.ts';
-import type { ResearchEffect, ResearchType } from '../src/game/research/researchTypes.ts';
-import { loadCities } from './loadCities.ts';
+import type { Player } from '../src/game/players/types/playerTypes.ts';
+import type { ResearchEffect, ResearchType } from '../src/game/research/types/researchTypes.ts';
+import { checkResearch } from '../src/game/rules/logic/checkResearch.ts';
+import { loadGame } from './loadGame.ts';
 import { clearDatabase, openTestDatabase } from './testDatabase.ts';
 
 const SIZE = 60;
@@ -36,19 +38,19 @@ function createMap(): GameMap {
 }
 
 let database: PrismaClient;
-let cities: Cities;
+let game: Game;
 let ana: Player;
 let centerId: string;
 
 before(async () => {
   database = await openTestDatabase('research');
-  cities = await loadCities(createMap(), { minDistanceBetweenCities: 10 });
+  game = await loadGame(createMap(), { minDistanceBetweenCities: 10 });
 });
 
 beforeEach(async () => {
   await clearDatabase(database);
   ana = await addPlayer('Ana');
-  await cities.settle(database, ana, () => 0);
+  await game.cities.settle(database, ana, () => 0);
   await database.city.updateMany({ data: { stockCountedAt: START } });
   await database.building.updateMany({ data: { finishedAt: START } });
   centerId = (await database.building.findFirstOrThrow()).id;
@@ -69,19 +71,19 @@ const FARM: BuildingRequest = { type: 'farm', x: 18, y: 24, turn: 0 };
 const LIBRARY: BuildingRequest = { type: 'library', x: 24, y: 18, turn: 0 };
 
 function build(request: BuildingRequest, minutes: number): Promise<Building> {
-  return cities.build(database, ana, request, minute(minutes));
+  return game.buildings.build(database, ana, request, minute(minutes));
 }
 
 function study(research: string, minutes: number, buildingId = centerId): Promise<CityEconomy> {
-  return cities.startResearch(database, ana, buildingId, research, minute(minutes));
+  return game.research.start(database, ana, buildingId, research, minute(minutes));
 }
 
 function look(minutes: number): Promise<CityEconomy> {
-  return cities.getEconomy(database, ana, minute(minutes));
+  return game.cities.getEconomy(database, ana, minute(minutes));
 }
 
-async function assertProblem(action: Promise<unknown>, problem: CityProblem): Promise<void> {
-  await assert.rejects(action, { name: 'CityError', problem });
+async function assertProblem(action: Promise<unknown>, problem: GameProblem): Promise<void> {
+  await assert.rejects(action, { name: 'GameError', problem });
 }
 
 function assertNear(actual: number, expected: number): void {
@@ -136,8 +138,8 @@ test('rejects what the city cannot pay, or has no people for', async () => {
   await assertProblem(study('census', 0), 'notEnoughPeople');
   const farm = await build(FARM, 0);
   await study('tools', 2);
-  await assertProblem(cities.assignWorkers(database, ana, farm.id, 9, minute(2)), 'tooManyWorkers');
-  assert.equal((await cities.assignWorkers(database, ana, farm.id, 8, minute(2))).freePeople, 0);
+  await assertProblem(game.people.assignWorkers(database, ana, farm.id, 9, minute(2)), 'tooManyWorkers');
+  assert.equal((await game.people.assignWorkers(database, ana, farm.id, 8, minute(2))).freePeople, 0);
 });
 
 test('two requests at once start it only once', async () => {
@@ -148,7 +150,7 @@ test('two requests at once start it only once', async () => {
 
 test('production grows from the moment when the research is finished', async () => {
   const farm = await build(FARM, 0);
-  await cities.assignWorkers(database, ana, farm.id, 1, minute(2));
+  await game.people.assignWorkers(database, ana, farm.id, 1, minute(2));
   await study('tools', 2);
   // 3 per minute for 2 minutes, and then 4.5 for 10.
   const { stock, workplaces } = await look(14);
@@ -207,8 +209,8 @@ test('an effect can be only for a building, or for a resource', () => {
 test('research lowers the cost of a building, and makes room for more people', async () => {
   const farm = await build(FARM, 0);
   await study('crews', 2, farm.id);
-  await assertProblem(cities.assignWorkers(database, ana, farm.id, 9, minute(2)), 'tooManyWorkers');
-  assert.equal((await cities.assignWorkers(database, ana, farm.id, 10, minute(3))).workplaces[0]!.maxWorkers, 10);
+  await assertProblem(game.people.assignWorkers(database, ana, farm.id, 9, minute(2)), 'tooManyWorkers');
+  assert.equal((await game.people.assignWorkers(database, ana, farm.id, 10, minute(3))).workplaces[0]!.maxWorkers, 10);
 
   // A house costs 30, and now a tenth less.
   await build({ type: 'house', x: 24, y: 20, turn: 0 }, 3);
@@ -217,36 +219,36 @@ test('research lowers the cost of a building, and makes room for more people', a
 
 test('cancelling loses what was paid, and it can start again', async () => {
   await study('tools', 0);
-  const { freePeople, stock } = await cities.cancelResearch(database, ana, centerId, minute(1));
+  const { freePeople, stock } = await game.research.cancel(database, ana, centerId, minute(1));
   assert.equal(freePeople, 10);
   assert.equal(stock[1]!.amount, 80);
   assert.deepEqual((await look(10)).researched, []);
-  await assertProblem(cities.cancelResearch(database, ana, centerId, minute(10)), 'notStudying');
+  await assertProblem(game.research.cancel(database, ana, centerId, minute(10)), 'notStudying');
 
   await study('tools', 10);
-  await assertProblem(cities.cancelResearch(database, ana, centerId, minute(12)), 'notStudying');
+  await assertProblem(game.research.cancel(database, ana, centerId, minute(12)), 'notStudying');
 });
 
 test('demolishing a building loses what is being studied there, but not what is known', async () => {
   await study('tools', 0);
   const farm = await build(FARM, 0);
   await study('barns', 2, farm.id);
-  await cities.demolish(database, ana, farm.id, minute(2.5));
+  await game.buildings.demolish(database, ana, farm.id, minute(2.5));
   assert.deepEqual((await look(10)).researched, ['tools']);
 
   const other = await build(FARM, 10);
   await study('barns', 12, other.id);
-  await cities.demolish(database, ana, other.id, minute(13));
+  await game.buildings.demolish(database, ana, other.id, minute(13));
   assert.deepEqual((await look(13)).researched, ['tools', 'barns']);
 });
 
 test('each player has their own research and buildings', async () => {
   const ben = await addPlayer('Ben');
-  await cities.settle(database, ben);
+  await game.cities.settle(database, ben);
   await study('tools', 0);
-  assert.deepEqual((await cities.getEconomy(database, ben, minute(5))).researched, []);
-  await assertProblem(cities.startResearch(database, ben, centerId, 'tools', minute(5)), 'buildingNotFound');
-  await assertProblem(cities.cancelResearch(database, ben, centerId, minute(1)), 'buildingNotFound');
+  assert.deepEqual((await game.cities.getEconomy(database, ben, minute(5))).researched, []);
+  await assertProblem(game.research.start(database, ben, centerId, 'tools', minute(5)), 'buildingNotFound');
+  await assertProblem(game.research.cancel(database, ben, centerId, minute(1)), 'buildingNotFound');
 });
 
 test('rejects rules that name something unknown, or that need each other', () => {
@@ -292,7 +294,7 @@ test('rejects rules that name something unknown, or that need each other', () =>
 });
 
 test('the player studies through the server', async () => {
-  const server = createHttpServer({ map: createMap(), cities, database, secureCookies: false });
+  const server = createHttpServer({ game, database, secureCookies: false });
   const signUp = await server.inject({
     method: 'POST',
     url: '/api/accounts',

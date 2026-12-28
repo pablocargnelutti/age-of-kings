@@ -1,4 +1,4 @@
-import type { MapChunk, MapOverview, MapSummary } from '../../../server/src/game/map/mapTypes.ts';
+import type { MapChunk, MapOverview, MapSummary } from '../../../server/src/game/map/types/mapTypes.ts';
 import { requestAsPlayer } from './http.ts';
 
 // The server owns these types. Importing them keeps both sides in step.
@@ -9,7 +9,7 @@ export type {
   Passability,
   Resource,
   Terrain,
-} from '../../../server/src/game/map/mapTypes.ts';
+} from '../../../server/src/game/map/types/mapTypes.ts';
 
 export function fetchMapSummary(signal: AbortSignal): Promise<MapSummary> {
   return requestAsPlayer('/api/map', { signal });

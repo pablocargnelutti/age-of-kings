@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { enterWorld, type CitiesSummary } from '../api/cityApi.ts';
 import { fetchMapOverview, fetchMapSummary, type MapOverview, type MapSummary } from '../api/mapApi.ts';
 import type { Player } from '../api/sessionApi.ts';
-import { loadMapAssets, type MapAssets } from '../map/mapAssets.ts';
+import { loadMapAssets, type MapAssets } from '../map/shared/mapAssets.ts';
 import { MapView } from './MapView.tsx';
-import { ServerDown } from './ServerDown.tsx';
+import { ServerDown } from './shared/ServerDown.tsx';
 
 /** Loads the world and shows it. */
 export function Game({ player }: { player: Player }) {

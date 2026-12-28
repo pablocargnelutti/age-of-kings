@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createBuildingModel } from '../src/map/buildingModels.ts';
+import { createBuildingModel } from '../src/map/buildings/buildingModels.ts';
 
 const rules = new URL('../../server/rules/buildings.json', import.meta.url);
 const types: { id: string; model: string }[] = JSON.parse(readFileSync(rules, 'utf8'));

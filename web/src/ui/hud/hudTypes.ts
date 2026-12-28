@@ -1,6 +1,8 @@
 import type { ComponentType, ReactNode } from 'react';
-import type { BuildingType, CitiesSummary, CityEconomy } from '../../api/cityApi.ts';
-import type { MapAssets } from '../../map/mapAssets.ts';
+import type { BuildingType } from '../../api/buildingApi.ts';
+import type { CitiesSummary } from '../../api/cityApi.ts';
+import type { CityEconomy } from '../../api/economyApi.ts';
+import type { MapAssets } from '../../map/shared/mapAssets.ts';
 
 /** What the popups of the HUD can see and do. When an option needs something else, it is added here. */
 export interface HudGame {

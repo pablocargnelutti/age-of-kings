@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPavingTexels, findPavedTiles, PAVING_MARGIN, PAVING_TEXELS_PER_TILE } from '../src/map/paving.ts';
+import { createPavingTexels, findPavedTiles, PAVING_MARGIN, PAVING_TEXELS_PER_TILE } from '../src/map/buildings/paving.ts';
 
 /** Two houses with 3 free tiles between them, from x = 12 to 14. */
 const left = { x: 10, y: 10, width: 2, height: 2 };
