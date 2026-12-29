@@ -65,6 +65,7 @@ server/
       research/      Qué estudió cada jugador y qué gana con eso
       items/         Lo que se fabrica en los edificios y el inventario
       training/      Lo que la gente aprende en los edificios
+      modifiers/     Lo que mejora los atributos de las cosas y cómo se suma
       rules/         Lee todas las reglas y comprueba que encajen entre sí
       shared/        Ayudas que no son de ningún módulo
     users/           Cuentas, contraseñas y sesiones
@@ -193,7 +194,7 @@ Que el jugador conozca a su gente, que cada persona tenga experiencia en campos 
 - **Una persona hace una sola cosa a la vez:** trabajar, investigar, fabricar o capacitarse. `people/tables/peopleTable.ts` es el único lugar que empieza y termina una tarea.
 - **La experiencia son minutos de práctica**, en la tabla `person_experience`. El nivel no se guarda: sale de los minutos y de `skills.json`.
 - **`cities/logic/advanceCity.ts` calcula lo que pasó desde la última vez.** Parte el tiempo cada vez que algo cambia solo: una obra o una capacitación que termina, o alguien que sube de nivel. Así, cada parte se calcula con lo que rendía cada uno en ese momento.
-- **`people/logic/skills.ts` es el único lugar que dice cuánto rinde alguien**, con su nivel y su herramienta.
+- **`people/logic/skills.ts` es el único lugar que dice cuánto rinde alguien**, con su nivel, su herramienta y lo que gana en el edificio donde está.
 - **Una herramienta en uso sigue contando en `countItem`.** Las que se pueden dar son las que tiene la ciudad menos las que alguien lleva.
 - **El juego elige a los mejores** cuando el jugador pide una cantidad, y para investigar y fabricar. Está en `people/logic/choosePeople.ts`.
 - **Un edificio guarda el nivel al que va**, y cuándo termina la mejora. Quien necesite el nivel usa `findBuildingLevel`, de `buildings/logic/upgrades.ts`.
@@ -202,15 +203,26 @@ Que el jugador conozca a su gente, que cada persona tenga experiencia en campos 
 
 Que se estudien en los edificios, que estén en un JSON aparte y que cada edificio diga qué investigaciones necesita está **decidido**. La forma de programarlas está **en uso**.
 
-- **`research.json` dice qué se estudia, dónde, qué cuesta y qué mejora.** Lo que hace falta para construir un edificio va en `requires`, dentro de `buildings.json`.
+- **`research.json` dice qué se estudia, dónde, qué cuesta y qué mejora.** Lo que hace falta para construir un edificio va en el `requires` de su primer nivel, dentro de `buildings.json`.
 - **Lo estudiado es del jugador, no de una ciudad.** Está en la tabla `player_research`.
-- **`Research.ts` empieza y cancela los estudios.** `effects.ts` junta lo que gana el jugador, y `buildings/logic/improveBuilding.ts` lo aplica.
-- **Una investigación guarda cuándo termina**, igual que una construcción. Hasta entonces ocupa a su gente y no da efectos.
+- **`Research.ts` empieza y cancela los estudios.** Lo que gana el jugador son modificadores, como se explica abajo.
+- **Una investigación guarda cuándo termina**, igual que una construcción. Hasta entonces ocupa a su gente y no mejora nada.
 - **El cálculo de los recursos separa el tiempo de antes y de después de cada mejora**, también si el jugador no estaba.
 - **`rules/logic/checkResearch.ts` recorre el árbol al arrancar.** Si algo no se puede alcanzar nunca, el server no arranca y dice qué es.
-- **`improveBuilding.ts` es el único lugar que aplica los efectos.** Recibe un tipo de edificio y devuelve el mismo con los valores mejorados en un momento dado. Quien necesite el costo, el tiempo, la producción, la capacidad o la gente de un edificio usa ese resultado, no el de las reglas.
-- **El web recibe los edificios ya mejorados**, en la economía del jugador. No calcula ningún efecto.
-- **Un tipo de efecto nuevo sí necesita código:** se agrega en los `types/` y los `files/` de `research/`, y se aplica en `improveBuilding.ts`.
+
+### Niveles y modificadores
+
+Que el JSON de cada edificio tenga todos sus niveles, con lo que cuesta y permite cada uno, y que las mejoras de cualquier cosa se escriban con un mismo modificador que el juego aplica solo está **decidido**. El formato y la forma de programarlo están **en uso**. El [README](../README.md#levels-of-a-building) explica cada propiedad.
+
+- **`levels` tiene todos los niveles, y el primero es construir el edificio.** Cada uno dice qué cuesta, qué investigaciones necesita, qué mejora (`modifiers`) y qué permite (`unlocks`).
+- **El nivel que necesita un objeto, una investigación o una capacitación se escribe solo en `unlocks`.** Al arrancar, `rules/logic/unlocks.ts` lo pasa a cada uno como `buildingLevel`, y el resto del código usa ese dato.
+- **Un modificador dice qué atributo cambia, cuánto y a qué.** Lo usan igual las investigaciones, los niveles de edificio, las herramientas y los niveles de experiencia.
+- **`modifiers/logic/modifiers.ts` es el único lugar que hace la cuenta.** `findCityModifiers` junta lo que tiene una ciudad, cada cosa desde su momento; `selectModifiers` deja lo que vale para algo, e `improve` lo suma.
+- **Cada módulo tiene una función que devuelve lo suyo ya mejorado:** `improveBuilding`, `improveItem`, `improveResearch` e `improveTraining`. Quien necesite un costo, un tiempo o cualquier otro número usa ese resultado, no el de las reglas.
+- **El web recibe todo ya mejorado**, en la economía del jugador. No calcula ninguna mejora; solo las describe, en `web/src/ui/modifiers/`.
+- **Un atributo nuevo, como la defensa, se agrega en `attributes.json`** y los modificadores ya lo cambian y el jugador lo ve. Que haga algo en el juego sí necesita código, que lee el valor ya mejorado.
+- **Un atributo que usa el código se agrega en `BUILT_IN_ATTRIBUTES`**, en la función que mejora ese tipo de cosa, en `rules/logic/checkModifiers.ts` y en el texto de `describeModifier.ts`.
+- **`checkModifiers.ts` no deja arrancar el server con un modificador que no cambia nada**, por ejemplo la producción de un edificio donde nadie trabaja.
 
 ### Objetos
 
@@ -227,7 +239,7 @@ Que el JSON de los objetos diga dónde se fabrican y cuánto cuestan está **dec
 Que las configuraciones estén en archivos fáciles de cambiar está **decidido**. Las carpetas están **en uso**.
 
 - **`maps/`** tiene lo que depende del mapa, como los lugares de inicio.
-- **`rules/`** tiene los números que valen para cualquier mapa, con un archivo por tema: `buildings.json`, `research.json`, `resources.json`, `items.json`, `cities.json`, `skills.json`, `training.json`, `names.json`.
+- **`rules/`** tiene los números que valen para cualquier mapa, con un archivo por tema: `buildings.json`, `research.json`, `resources.json`, `items.json`, `attributes.json`, `cities.json`, `skills.json`, `training.json`, `names.json`.
 - **Un edificio o un recurso nuevo no necesita código** (**decidido**). Su nombre, su modelo y lo que produce están en el JSON. El código no pregunta nunca por el id de un edificio: pregunta por sus propiedades. Lo mismo vale para una investigación, un objeto, un campo de experiencia o una capacitación nuevos. Solo hace falta programar un modelo o un icono que todavía no exista.
 - **Los tests usan sus propias reglas**, en `test/rules/`. Así, cambiar un número del juego no rompe ningún test. Uno solo comprueba que las de `rules/` sean válidas.
 - **Se leen al arrancar.** Si algo está mal, el server no arranca y dice el archivo y el dato.
@@ -266,7 +278,7 @@ web/
       MapView.tsx    El mapa con los menús encima
       session/       Entrar y salir
       hud/           La barra de opciones del juego y el marco de sus popups
-      cities/  buildings/  people/  research/  resources/  items/  training/
+      cities/  buildings/  people/  research/  resources/  items/  modifiers/  training/
       map/           La casilla elegida
       shared/        Lo que usan varios: tiempos, nombres y textos de error
     map/             El mapa 3D, con three.js

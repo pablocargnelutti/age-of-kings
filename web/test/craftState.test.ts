@@ -12,6 +12,10 @@ const axe: ItemType = {
   cost: { wood: 20, food: 5 },
   craftSeconds: 60,
   crafters: 1,
+  tags: [],
+  attributes: {},
+  modifiers: [],
+  buildingLevel: 1,
 };
 const economy: CityEconomy = {
   people: [],
@@ -27,10 +31,11 @@ const economy: CityEconomy = {
   craftPlaces: [],
   researched: [],
   buildingTypes: [],
+  researchTypes: [],
   countedAt: 0,
   changesAt: undefined,
 };
-const place: CraftPlace = { buildingId: '1', buildingType: 'workshop', current: undefined };
+const place: CraftPlace = { buildingId: '1', buildingType: 'workshop', current: undefined, itemTypes: [] };
 
 test('counts how many items the city can pay, with what is made meanwhile', () => {
   assert.equal(countAffordable(axe, economy, 0), 2);
@@ -45,6 +50,7 @@ test('says why an item cannot be made', () => {
   assert.equal(find({}), undefined);
   assert.equal(find({ requires: ['saws'] }), 'Needs Saws');
   assert.equal(find({ requires: ['saws'] }, { researched: ['saws'] }), undefined);
+  assert.equal(find({ buildingLevel: 2 }), 'Needs level 2 of the building');
   assert.match(find({ cost: { wood: 51 } })!, /not have enough resources/);
   assert.match(find({}, { freePeople: 0 })!, /no more free people/);
   const current = { item: 'axe', amount: 1, made: 0, secondsEach: 60, finishesAt: 60_000 };

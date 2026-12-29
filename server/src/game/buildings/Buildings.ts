@@ -42,7 +42,7 @@ export class Buildings {
     return database.$transaction(async (transaction) => {
       await lockLand(transaction);
       const city = await openCity(this.world, transaction, player, now);
-      if (!isResearched(type.requires, city.research, now)) throw new GameError('researchMissing');
+      if (!isResearched(type.levels[0]!.requires, city.research, now)) throw new GameError('researchMissing');
 
       const buildings = await findFootprints(transaction, map.id, rules.buildingTypes);
       const isNearby = (other: PlacedFootprint) => other.cityId === city.id && extendsCity(other.type);
@@ -51,7 +51,7 @@ export class Buildings {
       const problem = findGapProblem(rules.cities, type, footprint, city, nearby, others);
       if (problem) throw new GameError(problem);
 
-      const { cost, buildSeconds } = improveBuilding(type, city.effects, now);
+      const { cost, buildSeconds } = improveBuilding(type, city.modifiers, now).levels[0]!;
       pay(city.stock, cost);
       await saveProgress(transaction, city);
       const building = await insertBuilding(transaction, city.id, request, now, addSeconds(now, buildSeconds));
@@ -81,6 +81,7 @@ export class Buildings {
       await deleteBuilding(transaction, buildingId);
     });
   }
+
   /** Starts to give a building its next level. Meanwhile, it goes on working with the one that it has. */
   async upgrade(database: PrismaClient, player: Player, buildingId: string, now = new Date()): Promise<CityEconomy> {
     return database.$transaction(async (transaction) => {
@@ -89,7 +90,7 @@ export class Buildings {
       if (!building) throw new GameError('buildingNotFound');
       if (isUpgrading(building, now)) throw new GameError('alreadyUpgrading');
       const level = findBuildingLevel(building, now);
-      const upgrade = improveBuilding(building.type, city.effects, now).upgrades[level - 1];
+      const upgrade = improveBuilding(building.type, city.modifiers, now, buildingId).levels[level];
       if (!upgrade || building.finishedAt > now) throw new GameError('cannotUpgrade');
       if (!isResearched(upgrade.requires, city.research, now)) throw new GameError('researchMissing');
 

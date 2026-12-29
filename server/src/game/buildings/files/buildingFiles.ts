@@ -1,4 +1,4 @@
-import { GameFileError } from '../../shared/GameFileError.ts';
+import { readAttributes, readModifiers } from '../../modifiers/files/modifierFiles.ts';
 import {
   asAmounts,
   asBoolean,
@@ -11,7 +11,7 @@ import {
   asWholeNumber,
   readJson,
 } from '../../shared/jsonFile.ts';
-import type { BuildingType, Upgrade, Work } from '../types/buildingTypes.ts';
+import type { BuildingLevel, BuildingType, Unlocks, Work } from '../types/buildingTypes.ts';
 
 export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
   const types = asList(await readJson(file), `${file}:`).map((item, index): BuildingType => {
@@ -29,11 +29,12 @@ export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
         y: asWholeNumber(size.y, `${file}: "size.y" of "${id}"`, 1),
       },
       terrains: terrains.map((terrain) => asString(terrain, `${file}: "terrains" of "${id}"`)),
-      buildSeconds: asWholeNumber(entry.buildSeconds, `${file}: "buildSeconds" of "${id}"`),
-      requires: asIds(entry.requires ?? [], `${file}: "requires" of "${id}"`),
-      cost: asAmounts(entry.cost ?? {}, `${file}: "cost" of "${id}"`),
+      tags: asIds(entry.tags ?? [], `${file}: "tags" of "${id}"`),
+      levels: asList(entry.levels, `${file}: "levels" of "${id}"`).map((level, position) =>
+        readLevel(level, `${file}: level ${position + 1} of "${id}"`),
+      ),
       storage: asAmounts(entry.storage ?? {}, `${file}: "storage" of "${id}"`),
-      upgrades: readUpgrades(entry.upgrades ?? [], `${file}: "upgrades" of "${id}"`),
+      attributes: readAttributes(entry.attributes ?? {}, `${file}: "attributes" of "${id}"`),
     };
     if (entry.work !== undefined) type.work = readWork(entry.work, `${file}: "work" of "${id}"`);
     if (entry.maxDistanceFromCenter !== undefined) {
@@ -46,16 +47,24 @@ export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
   return types;
 }
 
-function readUpgrades(value: unknown, label: string): Upgrade[] {
-  if (!Array.isArray(value)) throw new GameFileError(`${label} must be a list`);
-  return value.map((item: unknown): Upgrade => {
-    const entry = asObject(item, `${label}: each one`);
-    return {
-      requires: asIds(entry.requires ?? [], `${label}, "requires",`),
-      cost: asAmounts(entry.cost ?? {}, `${label}, "cost",`),
-      buildSeconds: asWholeNumber(entry.buildSeconds, `${label}, "buildSeconds",`),
-    };
-  });
+function readLevel(value: unknown, label: string): BuildingLevel {
+  const entry = asObject(value, label);
+  return {
+    requires: asIds(entry.requires ?? [], `${label}, "requires",`),
+    cost: asAmounts(entry.cost ?? {}, `${label}, "cost",`),
+    buildSeconds: asWholeNumber(entry.buildSeconds, `${label}, "buildSeconds",`),
+    modifiers: readModifiers(entry.modifiers ?? [], `${label}, "modifiers"`, { hasScope: true }),
+    unlocks: readUnlocks(entry.unlocks ?? {}, `${label}, "unlocks",`),
+  };
+}
+
+function readUnlocks(value: unknown, label: string): Unlocks {
+  const { items = [], research = [], training = [] } = asObject(value, label);
+  return {
+    items: asIds(items, `${label} "items",`),
+    research: asIds(research, `${label} "research",`),
+    training: asIds(training, `${label} "training",`),
+  };
 }
 
 function readWork(value: unknown, label: string): Work {

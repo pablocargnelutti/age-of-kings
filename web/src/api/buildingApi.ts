@@ -4,12 +4,12 @@ import { type CityEconomy, readEconomy } from './economyApi.ts';
 import { requestAsPlayer } from './http.ts';
 
 export type {
+  BuildingLevel,
   BuildingRequest,
   BuildingSpot,
   BuildingType,
   GapRules,
   SpotProblem,
-  Upgrade,
 } from '../../../server/src/game/buildings/types/buildingTypes.ts';
 
 export interface Building extends BuildingRequest {

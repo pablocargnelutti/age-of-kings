@@ -126,6 +126,7 @@ server/
       research/    What each player has studied, and what they gain with it
       items/       What is made in the buildings, and the inventory
       training/    What people learn in the buildings
+      modifiers/   What improves the attributes of things, and how it adds up
       rules/       Reads the files of `rules/` and checks that they fit together
       shared/      Helpers that belong to no module
     users/         Accounts, passwords and sessions
@@ -226,12 +227,13 @@ The numbers of the game are in `server/rules/`. Change them and restart the serv
 
 | File | Contents |
 |---|---|
-| `buildings.json` | Types of buildings: `name` for the players, `model`, size in tiles, terrains where they can stand, `buildSeconds` in real time, and whether players can build them (`buildable`). Optional: `requires`, `cost`, `storage`, `work`, `maxDistanceFromCenter` and `upgrades` |
-| `research.json` | What players can study: `name` for the players, `studiedAt` with the building, and `researchSeconds` in real time. Optional: `description`, `icon`, `requires`, `cost`, `researchers`, `skill` and `effects` |
+| `buildings.json` | Types of buildings: `name` for the players, `model`, size in tiles, terrains where they can stand, whether players can build them (`buildable`), and all their `levels`. Optional: `storage`, `work`, `maxDistanceFromCenter`, `tags` and `attributes` |
+| `research.json` | What players can study: `name` for the players, `studiedAt` with the building, and `researchSeconds` in real time. Optional: `description`, `icon`, `requires`, `cost`, `researchers`, `skill` and `modifiers` |
 | `resources.json` | What cities keep: `name` for the players, `startingAmount` of a new city and, optionally, `icon` |
-| `items.json` | What is made in the buildings: `name` for the players, `madeAt` with the building, and `craftSeconds` in real time for each one. Optional: `description`, `model`, `requires`, `cost`, `crafters`, `skill` and `tool` |
+| `items.json` | What is made in the buildings: `name` for the players, `madeAt` with the building, and `craftSeconds` in real time for each one. Optional: `description`, `model`, `requires`, `cost`, `crafters`, `skill`, `tags`, `attributes` and `modifiers` |
 | `skills.json` | What people can be good at (`skills`), and the `levels` of all of them |
 | `training.json` | What people can learn in a building |
+| `attributes.json` | Attributes that things can have besides the ones of the game, such as `defense`: `id` and `name` |
 | `names.json` | Names that new people can have |
 | `cities.json` | `firstBuilding` and `people`, which every city has from the beginning, and `minDistanceBetweenCities`, in tiles between centers. `minGapBetweenBuildings` and `maxGapBetweenBuildings`, in free tiles between edges |
 
@@ -239,8 +241,7 @@ The numbers of the game are in `server/rules/`. Change them and restart the serv
   free if every city is at least `minDistanceBetweenCities` away and nobody has built there. If none is free, the player can only look around.
 - Changes do not move the cities that already exist, nor the end of a construction that has already started.
 - A building needs `minGapBetweenBuildings` free tiles to any other, and `maxGapBetweenBuildings` at most to one of the same city.
-- `cost` is what the city pays when it starts to build, and `storage` is what it can keep once the building is finished.
-  Their resources are the ones of `resources.json`.
+- `storage` is what the city can keep once the building is finished. Its resources are the ones of `resources.json`.
 - `work` says what people do in a building. It makes `perMinuteWithOneWorker` × workers ^ `workerExponent` per minute:
   with 3 and 0.85, one person makes 3, four make 9.7 and eight make 17.6. With an exponent of 1, all of them add the same.
 - `gathers`, inside `work`, is for buildings that need a resource of the map: one tile of it for each worker, at `reach`
@@ -252,9 +253,75 @@ The numbers of the game are in `server/rules/`. Change them and restart the serv
 - `model` is the name of a 3D model of `web/src/map/buildings/buildingModels.ts`: `townCenter`, `house`, `workshop`, `farm`,
   `lumberCamp` or `watchtower`. Several buildings can share one. A building whose model does not exist cannot be chosen,
   and the list of buildings and the tests of the web client say so.
-- `requires` is a list of ids of `research.json`. A building needs all of them finished before it can be built, and a
-  research before it can be studied. Buildings that already exist keep working.
+- `requires` is always a list of ids of `research.json`, which have to be finished before. Buildings that already exist keep working.
 - `icon`, in `resources.json`, is the name of an icon of `web/src/ui/resources/ResourceIcon.tsx`: `wheat` or `log`. Without it, a resource shows a sack.
+
+### Levels of a building
+
+`levels` has every level that a building can reach. The first one is for building it, and the others for upgrading it:
+
+```json
+"levels": [
+  { "requires": ["basicTools"], "cost": { "wood": 60 }, "buildSeconds": 180 },
+  {
+    "cost": { "wood": 100 },
+    "buildSeconds": 240,
+    "modifiers": [{ "attribute": "craftTime", "percent": -10 }],
+    "unlocks": { "items": ["sickle"], "training": ["craftingPractice"] }
+  }
+]
+```
+
+- `buildSeconds` is in real time. `cost` is what the city pays at the beginning. `cost` and `requires` are optional.
+- `modifiers` are what the level improves, added to what the levels before it already gave. The building goes on with its
+  old level until the new one is finished.
+- `unlocks` has the `items`, `research` and `training` that need that level. The files of those things say in which building
+  they are made, studied or taught. What is in no level is allowed from the first one.
+
+### Modifiers
+
+Everything that improves something is written in the same way, in a list called `modifiers`. The game applies them on its own:
+
+```json
+{ "attribute": "defense", "percent": 10, "target": { "building": "watchtower" } }
+```
+
+| Property | What it says |
+|---|---|
+| `attribute` | What changes: one of the table below, or an id of `attributes.json` |
+| `percent` or `amount` | How much. `-5` in `percent` is 5 % less, and `2` in `amount` is two more. Only one of them |
+| `target` | Optional. What it changes: `building`, `item`, `research` or `training` with an id, or `tag` with one of the `tags` of buildings and items. With several, all of them have to match. Without it, everything that has the attribute |
+| `resource` | Optional. The only resource that changes, in `production`, `storage` and the costs |
+| `skill` | Optional. The only skill that changes, in `performance` |
+| `scope` | Only in levels. Without it, a level changes its own building and what happens there. With `"city"`, the whole city |
+
+| `attribute` | What it is |
+|---|---|
+| `production` | What people make in a building |
+| `storage` | What the city can keep in a building |
+| `maxWorkers` | How many people can work in a building |
+| `buildCost`, `buildTime` | What a building and its levels cost, and how long they take |
+| `craftCost`, `craftTime` | The same for making items |
+| `researchCost`, `researchTime` | The same for research |
+| `trainingCost`, `trainingTime`, `trainingPlaces` | The same for a training, and how many people can be in it at once |
+| `performance` | How much people do in a skill. Only with `percent` |
+
+| Where | Who gains it |
+|---|---|
+| A research | The player, once it is finished |
+| A level of a building | That building, or the city with `scope` |
+| An item | Whoever holds it. Only `performance`. People can hold the items that have some |
+| A level of `skills.json` | Whoever has it, in that skill. Only `performance` |
+
+- The ones that change the same thing add up: 20 % and 20 % are 40 %. The amounts are added before the percents:
+  a defense of 50 with 10 more and 10 % is 66. Costs, times, storage and people have no decimals.
+- What has already started, such as a construction or a research, does not change.
+- For a new attribute, add it to `attributes.json` and give it to buildings or items with `"attributes": { "defense": 50 }`.
+  Players see it with its modifiers. Something without the attribute does not gain it from a modifier, but it can start with 0.
+  What the attribute does in the game needs code: `defense` does nothing yet, because there is no combat.
+- The server refuses to start if a modifier names something unknown, or if it could never change anything.
+
+### Research
 
 A research looks like this one. It is studied in any finished building of the type `studiedAt`, one at a time in each:
 
@@ -269,28 +336,18 @@ A research looks like this one. It is studied in any finished building of the ty
   "cost": { "food": 50 },
   "researchSeconds": 120,
   "researchers": 2,
-  "effects": [{ "type": "production", "resource": "food", "percent": 10 }]
+  "modifiers": [{ "attribute": "production", "resource": "food", "percent": 10 }]
 }
 ```
 
 - `researchers` are the free people that it occupies until it is finished.
-- What it allows is not here: each building says in its own `requires` which research it needs.
-- `effects` change the numbers of `buildings.json` for the player who has the research. Without them, it only serves as a
-  requirement. Those of the same type add up, and all of them accept a `building`, to change only that type:
-
-| `type` | What it changes | How much |
-|---|---|---|
-| `buildTime` | How long the next constructions take | `percent`: -5 is 5 % less |
-| `cost` | What it costs to build. With `resource`, only that one | `percent` |
-| `production` | What people make. With `resource`, only that one | `percent` |
-| `storage` | What the city can keep. With `resource`, only that one | `percent` |
-| `maxWorkers` | How many more people can work in each building | `amount`: 2 is two more |
-
-For example, `{ "type": "buildTime", "building": "house", "percent": -5 }`. Times, costs and storage are rounded.
-
+- What it allows is not here: each level of a building says in its own `requires` which research it needs.
+- `modifiers` are what the player gains. Without them, it only serves as a requirement.
 - `icon` is the name of an icon of `web/src/ui/research/ResearchIcon.tsx`: `hammer`, `wheat`, `axe`, `saw`, `chest`, `tower` or
   `book`. Without it, a research shows a scroll.
 - The server refuses to start if something can never be studied, for example because two of them need each other.
+
+### Items
 
 An item looks like this one:
 
@@ -315,15 +372,15 @@ An item looks like this one:
 - `requires` is a list of ids of `research.json`.
 - `model` is the name of a model of `web/src/map/items/itemModels.ts`: `axe`, `sickle`, `shovel`, `pickaxe`, `spear`, `sword`, `bow`
   or `shield`. Its picture is drawn from it. Without it, an item shows a crate.
-- `tool` is only for what people can hold: `{ "skill": "farming", "percent": 25 }` makes whoever holds it do 25 % more in that skill.
+- `modifiers` are only for what people can hold: `[{ "attribute": "performance", "skill": "farming", "percent": 25 }]` makes whoever
+  holds it do 25 % more in that skill.
 - `skill` is what the crafters practise. The better they are, the less each item takes. A research can have it too.
 
-In `skills.json`, each level has the `minutes` of practice that it takes, counted from the beginning, and the `percent` that it adds.
+### People
+
+In `skills.json`, each level has the `minutes` of practice that it takes, counted from the beginning, and its `modifiers`.
 The first one needs 0. `work` in a building has a `skill`: its workers practise it, and with 20 % more in all of them, the building
 makes 20 % more. What the level and the tool of a person give is added up.
-
-`upgrades`, in `buildings.json`, is a list with what each level after the first one takes: `buildSeconds` and, optionally, `cost` and
-`requires`. With two of them, a building can reach level 3. For now, levels only allow better trainings.
 
 A training looks like this one:
 
@@ -335,7 +392,6 @@ A training looks like this one:
   "fromLevel": 2,
   "toLevel": 3,
   "taughtAt": "farm",
-  "buildingLevel": 2,
   "cost": { "food": 60 },
   "trainingSeconds": 900,
   "places": 3
@@ -343,9 +399,11 @@ A training looks like this one:
 ```
 
 - `fromLevel` is the level that a person needs to begin, and `toLevel` the one that they have at the end. The first level is 1.
-- `buildingLevel` is the level that the building `taughtAt` needs.
+- The level that the building needs is in the `unlocks` of its `levels`, in `buildings.json`.
 - `cost` is for each person, and `places` is how many can be in it at once in each building.
-- Optional: `description`, `requires`, `cost`, `fromLevel` and `buildingLevel`. Without them, the last two are 1.
+- Optional: `description`, `requires`, `cost` and `fromLevel`, which is 1 without it.
+
+### A new building
 
 A new building that makes a new resource only needs these files. First, the resource in `resources.json`:
 
@@ -363,10 +421,12 @@ And then the building in `buildings.json`:
   "buildable": true,
   "size": { "x": 3, "y": 3 },
   "terrains": ["valley"],
-  "buildSeconds": 60,
-  "cost": { "wood": 10 },
   "storage": { "honey": 50 },
-  "work": { "produces": "honey", "maxWorkers": 4, "perMinuteWithOneWorker": 5, "workerExponent": 1 }
+  "work": { "produces": "honey", "maxWorkers": 4, "perMinuteWithOneWorker": 5, "workerExponent": 1 },
+  "levels": [
+    { "cost": { "wood": 10 }, "buildSeconds": 60 },
+    { "cost": { "wood": 40 }, "buildSeconds": 120, "modifiers": [{ "attribute": "production", "percent": 20 }] }
+  ]
 }
 ```
 

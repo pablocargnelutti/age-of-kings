@@ -1,3 +1,4 @@
+import type { Attributes, Modifier } from '../../modifiers/types/modifierTypes.ts';
 import type { Amounts } from '../../resources/types/resourceTypes.ts';
 
 /** Something that is made in a building, as `rules/items.json` describes it. */
@@ -20,8 +21,14 @@ export interface ItemType {
   crafters: number;
   /** Id of the skill that they practise, and that makes them faster. */
   skill?: string;
-  /** Only in what people can hold: how much more they do with it in a skill. 25 is a fourth more. */
-  tool?: { skill: string; percent: number };
+  /** Words that modifiers can use to change several types at once. */
+  tags: string[];
+  /** Such as its defense, by the ids of `rules/attributes.json`. */
+  attributes: Attributes;
+  /** What whoever holds it gains. People can only hold the items that have some. */
+  modifiers: Modifier[];
+  /** The level that the building needs. It comes from the `unlocks` of `rules/buildings.json`. */
+  buildingLevel: number;
 }
 
 /** How many there are of each item, by the id of its type. */
@@ -50,6 +57,8 @@ export interface ItemStock {
   amount: number;
   /** How many of them are in somebody's hands. */
   inUse: number;
+  /** The ones of each item, with everything that the city has gained. */
+  attributes: Attributes;
 }
 
 /** A finished building where items can be made. */
@@ -67,6 +76,8 @@ export interface CraftPlace {
     /** Until the last one is finished. */
     secondsLeft: number;
   } | null;
+  /** What can be made there, with what it costs and takes there. */
+  itemTypes: ItemType[];
 }
 
 export type ItemProblem = 'cannotMakeThere' | 'alreadyMaking' | 'notMaking';

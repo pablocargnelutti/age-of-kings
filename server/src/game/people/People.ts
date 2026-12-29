@@ -89,7 +89,7 @@ export class People {
       const person = city.people.find(({ id }) => id === personId);
       if (!person) throw new GameError('personNotFound');
       if (itemId !== null && itemId !== person.tool) {
-        if (!rules.itemTypes.some(({ id, tool }) => id === itemId && tool)) throw new GameError('notATool');
+        if (!rules.itemTypes.some(({ id, modifiers }) => id === itemId && modifiers.length > 0)) throw new GameError('notATool');
         if (countItem(city, itemId, now) <= countHeld(city.people, itemId)) throw new GameError('noToolLeft');
       }
 

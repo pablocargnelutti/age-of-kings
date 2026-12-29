@@ -126,7 +126,7 @@ test('rejects starts where the first building does not fit', async () => {
   const onSnow = { firstBuilding: { ...type!, terrains: ['snow'] } };
   assert.throws(check({}, onSnow), /map2\/starts\.json: "townCenter" does not fit at .* wrongTerrain/);
   assert.throws(check({ terrains: ['valey'] }), /unknown terrain "valey"/);
-  assert.throws(check({ cost: { gold: 1 } }), /"townCenter" has the resource "gold"/);
+  assert.throws(check({ levels: [{ ...type!.levels[0]!, cost: { gold: 1 } }] }), /"townCenter" has the resource "gold"/);
 });
 
 test('a start where somebody has built is not used', async () => {

@@ -9,7 +9,8 @@
     "craftSeconds": 120,
     "crafters": 1,
     "skill": "crafting",
-    "tool": { "skill": "woodcutting", "percent": 25 }
+    "tags": ["tool"],
+    "modifiers": [{ "attribute": "performance", "percent": 25, "skill": "woodcutting" }]
   },
   {
     "id": "sickle",
@@ -21,7 +22,8 @@
     "craftSeconds": 120,
     "crafters": 1,
     "skill": "crafting",
-    "tool": { "skill": "farming", "percent": 25 }
+    "tags": ["tool"],
+    "modifiers": [{ "attribute": "performance", "percent": 25, "skill": "farming" }]
   },
   {
     "id": "shovel",
@@ -33,7 +35,8 @@
     "craftSeconds": 90,
     "crafters": 1,
     "skill": "crafting",
-    "tool": { "skill": "farming", "percent": 10 }
+    "tags": ["tool"],
+    "modifiers": [{ "attribute": "performance", "percent": 10, "skill": "farming" }]
   },
   {
     "id": "pickaxe",
@@ -44,7 +47,8 @@
     "cost": { "wood": 25 },
     "craftSeconds": 150,
     "crafters": 1,
-    "skill": "crafting"
+    "skill": "crafting",
+    "tags": ["tool"]
   },
   {
     "id": "spear",
@@ -55,7 +59,8 @@
     "cost": { "wood": 25 },
     "craftSeconds": 180,
     "crafters": 1,
-    "skill": "crafting"
+    "skill": "crafting",
+    "tags": ["weapon"]
   },
   {
     "id": "sword",
@@ -66,7 +71,8 @@
     "cost": { "wood": 50 },
     "craftSeconds": 360,
     "crafters": 1,
-    "skill": "crafting"
+    "skill": "crafting",
+    "tags": ["weapon"]
   },
   {
     "id": "bow",
@@ -77,7 +83,8 @@
     "cost": { "wood": 40 },
     "craftSeconds": 300,
     "crafters": 1,
-    "skill": "crafting"
+    "skill": "crafting",
+    "tags": ["weapon"]
   },
   {
     "id": "shield",
@@ -88,6 +95,8 @@
     "cost": { "wood": 35 },
     "craftSeconds": 240,
     "crafters": 1,
-    "skill": "crafting"
+    "skill": "crafting",
+    "tags": ["shield"],
+    "attributes": { "defense": 10 }
   }
 ]

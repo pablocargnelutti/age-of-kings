@@ -1,8 +1,8 @@
 {
   "levels": [
-    { "name": "Novice", "minutes": 0, "percent": 0 },
-    { "name": "Good", "minutes": 100, "percent": 20 },
-    { "name": "Best", "minutes": 200, "percent": 50 }
+    { "name": "Novice", "minutes": 0 },
+    { "name": "Good", "minutes": 100, "modifiers": [{ "attribute": "performance", "percent": 20 }] },
+    { "name": "Best", "minutes": 200, "modifiers": [{ "attribute": "performance", "percent": 50 }] }
   ],
   "skills": [
     { "id": "farming", "name": "Farming" },

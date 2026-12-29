@@ -1,6 +1,7 @@
+import { readModifiers } from '../../modifiers/files/modifierFiles.ts';
 import { GameFileError } from '../../shared/GameFileError.ts';
 import { asAmounts, asIds, asList, asObject, asString, asWholeNumber, assertUniqueIds, readJson } from '../../shared/jsonFile.ts';
-import type { ResearchEffect, ResearchType } from '../types/researchTypes.ts';
+import type { ResearchType } from '../types/researchTypes.ts';
 
 export async function readResearchTypes(file: string): Promise<ResearchType[]> {
   const types = asList(await readJson(file), `${file}:`).map((item, index): ResearchType => {
@@ -15,7 +16,8 @@ export async function readResearchTypes(file: string): Promise<ResearchType[]> {
       cost: asAmounts(entry.cost ?? {}, label('cost')),
       researchSeconds: asWholeNumber(entry.researchSeconds, label('researchSeconds')),
       researchers: asWholeNumber(entry.researchers ?? 0, label('researchers')),
-      effects: readEffects(entry.effects ?? [], label('effects')),
+      modifiers: readModifiers(entry.modifiers ?? [], label('modifiers')),
+      buildingLevel: 1,
     };
     if (entry.description !== undefined) type.description = asString(entry.description, label('description'));
     if (entry.skill !== undefined) type.skill = asString(entry.skill, label('skill'));
@@ -28,31 +30,4 @@ export async function readResearchTypes(file: string): Promise<ResearchType[]> {
     if (unknown) throw new GameFileError(`${file}: "requires" of "${id}" has the unknown research "${unknown}"`);
   }
   return types;
-}
-
-function readEffects(value: unknown, label: string): ResearchEffect[] {
-  if (!Array.isArray(value)) throw new GameFileError(`${label} must be a list`);
-  return value.map((item: unknown): ResearchEffect => {
-    const entry = asObject(item, `${label}: each one`);
-    const building =
-      entry.building === undefined ? {} : { building: asString(entry.building, `${label}, "building",`) };
-    const readPercent = () => asWholeNumber(entry.percent, `${label}, "percent",`, -100);
-    switch (entry.type) {
-      case 'production':
-      case 'storage':
-      case 'cost': {
-        const resource =
-          entry.resource === undefined ? {} : { resource: asString(entry.resource, `${label}, "resource",`) };
-        return { type: entry.type, ...building, ...resource, percent: readPercent() };
-      }
-      case 'buildTime':
-        return { type: 'buildTime', ...building, percent: readPercent() };
-      case 'maxWorkers':
-        return { type: 'maxWorkers', ...building, amount: asWholeNumber(entry.amount, `${label}, "amount",`, 1) };
-      default:
-        throw new GameFileError(
-          `${label}, "type", must be "production", "storage", "cost", "buildTime" or "maxWorkers"`,
-        );
-    }
-  });
 }

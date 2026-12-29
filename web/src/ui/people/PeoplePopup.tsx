@@ -4,7 +4,7 @@ import { assignPerson, giveTool } from '../../api/peopleApi.ts';
 import { cancelTraining } from '../../api/trainingApi.ts';
 import { HudPopup } from '../hud/HudPopup.tsx';
 import type { HudPopupProps } from '../hud/hudTypes.ts';
-import { describeTool } from '../items/describeTool.ts';
+import { describeModifier, describePerformance } from '../modifiers/describeModifier.ts';
 import { formatDuration } from '../shared/formatDuration.ts';
 import { nameBuilding, nameOf } from '../shared/names.ts';
 import { useEconomyRequest } from '../shared/useEconomyRequest.ts';
@@ -60,7 +60,7 @@ function PersonCard(props: PersonCardProps) {
   const { person, world, economy, now, isWaiting, onWork, onTool, onCancelTraining } = props;
   const { task } = person;
   const nameOfBuilding = (id: string) => nameBuilding(economy.buildings, world.buildingTypes, id);
-  const tools = world.itemTypes.filter(({ id, tool }) => tool && (id === person.tool || countLeft(economy, id) > 0));
+  const tools = world.itemTypes.filter(({ id, modifiers }) => modifiers.length > 0 && (id === person.tool || countLeft(economy, id) > 0));
   return (
     <li className="person-card">
       <header>
@@ -105,9 +105,9 @@ function PersonCard(props: PersonCardProps) {
           onChange={(event) => onTool(event.target.value || null)}
         >
           <option value="">{tools.length === 0 ? 'None in the inventory' : 'None'}</option>
-          {tools.map(({ id, name, tool }) => (
+          {tools.map(({ id, name, modifiers }) => (
             <option key={id} value={id}>
-              {name}: {describeTool(tool!, world.skillRules.skills)}
+              {name}: {modifiers.map((modifier) => describeModifier(modifier, world)).join(', ')}
             </option>
           ))}
         </select>
@@ -115,12 +115,13 @@ function PersonCard(props: PersonCardProps) {
       <ul className="skills">
         {world.skillRules.skills.map(({ id, name }) => {
           const { rank, progress } = findSkillProgress(person, id, world.skillRules, economy, now);
+          const gain = describePerformance(rank.modifiers);
           return (
-            <li key={id} className={progress === 0 && rank.percent === 0 ? 'is-new' : undefined}>
+            <li key={id} className={progress === 0 && !gain ? 'is-new' : undefined}>
               <span>{name}</span>
               <span>
                 {rank.name}
-                {rank.percent > 0 && ` +${rank.percent} %`}
+                {gain && ` ${gain}`}
               </span>
               <progress aria-label={`${name} of ${person.name}, until the next level`} max={1} value={progress} />
             </li>

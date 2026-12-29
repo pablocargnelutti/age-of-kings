@@ -10,8 +10,8 @@ import { findCandidates, findTrainees, findTrainingObstacle } from '../src/ui/tr
 const rules: SkillRules = {
   skills: [{ id: 'farming', name: 'Farming' }],
   levels: [
-    { name: 'Novice', minutes: 0, percent: 0 },
-    { name: 'Good', minutes: 10, percent: 20 },
+    { name: 'Novice', minutes: 0, modifiers: [] },
+    { name: 'Good', minutes: 10, modifiers: [{ attribute: 'performance', percent: 20 }] },
   ],
 };
 
@@ -39,6 +39,7 @@ const economy: CityEconomy = {
   craftPlaces: [],
   researched: [],
   buildingTypes: [],
+  researchTypes: [],
   countedAt: 0,
   changesAt: undefined,
 };
@@ -55,7 +56,7 @@ const lesson: TrainingType = {
   trainingSeconds: 60,
   places: 2,
 };
-const farm: FinishedBuilding = { buildingId: '1', buildingType: 'farm', level: 1, upgrade: undefined };
+const farm: FinishedBuilding = { buildingId: '1', buildingType: 'farm', level: 1, upgrade: undefined, nextLevel: null, attributes: {}, trainingTypes: [] };
 
 test('the experience grows on the screen only while it is practised', () => {
   const progressOf = (who: Person, now: number) => findSkillProgress(who, 'farming', rules, economy, now).progress;

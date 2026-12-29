@@ -21,7 +21,7 @@
     "researchSeconds": 300,
     "researchers": 2,
     "skill": "scholarship",
-    "effects": [{ "type": "production", "resource": "food", "percent": 20 }]
+    "modifiers": [{ "attribute": "production", "percent": 20, "resource": "food" }]
   },
   {
     "id": "betterAxes",
@@ -34,7 +34,7 @@
     "researchSeconds": 300,
     "researchers": 2,
     "skill": "scholarship",
-    "effects": [{ "type": "production", "resource": "wood", "percent": 20 }]
+    "modifiers": [{ "attribute": "production", "percent": 20, "resource": "wood" }]
   },
   {
     "id": "carpentry",
@@ -47,7 +47,7 @@
     "researchSeconds": 300,
     "researchers": 2,
     "skill": "scholarship",
-    "effects": [{ "type": "buildTime", "percent": -20 }]
+    "modifiers": [{ "attribute": "buildTime", "percent": -20 }]
   },
   {
     "id": "stockpiling",
@@ -60,7 +60,7 @@
     "researchSeconds": 480,
     "researchers": 2,
     "skill": "scholarship",
-    "effects": [{ "type": "storage", "percent": 25 }]
+    "modifiers": [{ "attribute": "storage", "percent": 25 }]
   },
   {
     "id": "watchkeeping",
@@ -72,7 +72,8 @@
     "cost": { "food": 120, "wood": 100 },
     "researchSeconds": 480,
     "researchers": 2,
-    "skill": "scholarship"
+    "skill": "scholarship",
+    "modifiers": [{ "attribute": "defense", "percent": 10, "target": { "building": "watchtower" } }]
   },
   {
     "id": "education",

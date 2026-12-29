@@ -12,12 +12,13 @@ const research = (id: string, changes: Partial<ResearchType> = {}): ResearchType
   cost: { wood: 50 },
   researchSeconds: 60,
   researchers: 2,
-  effects: [],
+  modifiers: [],
+  buildingLevel: 1,
   ...changes,
 });
 
-const idle = { buildingId: '1', buildingType: 'workshop', current: undefined };
-const busy = { buildingId: '2', buildingType: 'workshop', current: { research: 'saws', finishesAt: 9000, totalSeconds: 60 } };
+const idle = { buildingId: '1', buildingType: 'workshop', current: undefined, researchTypes: [] };
+const busy = { buildingId: '2', buildingType: 'workshop', current: { research: 'saws', finishesAt: 9000, totalSeconds: 60 }, researchTypes: [] };
 const economy: CityEconomy = {
   people: [],
   buildings: [],
@@ -29,6 +30,7 @@ const economy: CityEconomy = {
   items: [],
   researched: ['tools'],
   buildingTypes: [],
+  researchTypes: [],
   countedAt: 0,
   changesAt: undefined,
 };
@@ -45,6 +47,12 @@ test('says what a player can do about each research', () => {
   assert.deepEqual(find({ studiedAt: 'school' }), { kind: 'missingBuilding' });
   assert.deepEqual(find({}, { studyPlaces: [busy] }), { kind: 'busyBuilding' });
   assert.deepEqual(find({}, {}, '2'), { kind: 'busyBuilding' });
+  assert.deepEqual(find({ buildingLevel: 2 }), { kind: 'lowBuilding', level: 2 });
+  const upgraded = { buildingId: '1', buildingType: 'workshop', level: 2, upgrade: undefined, nextLevel: null, attributes: {}, trainingTypes: [] };
+  assert.equal(find({ buildingLevel: 2 }, { buildings: [upgraded] }).kind, 'ready');
+  // What it costs there is what counts.
+  const cheap = { ...idle, researchTypes: [research('carts', { cost: { wood: 10 } })] };
+  assert.equal(find({ cost: { wood: 90 } }, { studyPlaces: [cheap] }).kind, 'ready');
   assert.deepEqual(find({ researchers: 3 }), { kind: 'missingPeople' });
   assert.deepEqual(findResearchState(research('carts'), economy, 0), { kind: 'missingResources' });
 });

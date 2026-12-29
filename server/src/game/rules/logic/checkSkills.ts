@@ -9,8 +9,5 @@ export function checkSkills({ skills, buildingTypes, researchTypes, itemTypes }:
   };
   for (const { id, work } of buildingTypes) check('buildings.json', id, work?.skill);
   for (const { id, skill } of researchTypes) check('research.json', id, skill);
-  for (const { id, skill, tool } of itemTypes) {
-    check('items.json', id, skill);
-    check('items.json', id, tool?.skill);
-  }
+  for (const { id, skill } of itemTypes) check('items.json', id, skill);
 }

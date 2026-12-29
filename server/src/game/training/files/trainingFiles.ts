@@ -15,7 +15,7 @@ export async function readTrainingTypes(file: string): Promise<TrainingType[]> {
       // With a smaller number, nobody would learn anything.
       toLevel: asWholeNumber(entry.toLevel, label('toLevel'), fromLevel + 1),
       taughtAt: asString(entry.taughtAt, label('taughtAt')),
-      buildingLevel: asWholeNumber(entry.buildingLevel ?? 1, label('buildingLevel'), 1),
+      buildingLevel: 1,
       requires: asIds(entry.requires ?? [], label('requires')),
       cost: asAmounts(entry.cost ?? {}, label('cost')),
       trainingSeconds: asWholeNumber(entry.trainingSeconds, label('trainingSeconds'), 1),

@@ -168,7 +168,7 @@ test('a tool of the inventory helps whoever holds it, in its skill', async () =>
   const armed = await give('Dora', 'hoe', 1);
   assert.equal(personIn(armed, 'Dora').tool, 'hoe');
   assert.equal(armed.workplaces[0]!.perMinute, 4.5);
-  assert.deepEqual(armed.items.find(({ item }) => item === 'hoe'), { item: 'hoe', amount: 1, inUse: 1 });
+  assert.deepEqual(armed.items.find(({ item }) => item === 'hoe'), { item: 'hoe', amount: 1, inUse: 1, attributes: {} });
   await assertProblem(give('Abel', 'hoe', 1), 'noToolLeft');
 
   // What was made before keeps the tool of before.
@@ -253,7 +253,10 @@ test('a building of a higher level gives better trainings', async () => {
   await put('Dora', 0);
   await assertProblem(game.buildings.upgrade(database, ana, farm.id, minute(1)), 'alreadyUpgrading');
 
-  assert.deepEqual(stateOf(await look(2)), { buildingId: farm.id, buildingType: 'farm', level: 2, upgrade: null });
+  const upgraded = stateOf(await look(2));
+  assert.equal(upgraded.level, 2);
+  assert.equal(upgraded.upgrade, null);
+  assert.equal(upgraded.nextLevel!.buildSeconds, 60);
   await assertProblem(train('Abel', 'masterclass', 2), 'notSkilledEnough');
   await train('Dora', 'masterclass', 100);
   assert.equal(personIn(await look(101), 'Dora').skills[0]!.level, 3);
@@ -304,11 +307,9 @@ test('rejects rules that name something unknown', async () => {
   assert.throws(check({ skill: 'magic' }), /unknown skill "magic"/);
   assert.throws(check({ toLevel: 4 }), /skills.json has 3 levels/);
   assert.throws(check({ taughtAt: 'moon' }), /unknown building "moon"/);
-  assert.throws(check({ buildingLevel: 4 }), /the last level of "farm" is 3/);
   assert.throws(check({ requires: ['magic'] }), /unknown research "magic"/);
   assert.throws(check({ cost: { gold: 1 } }), /resource "gold"/);
-  const tool = { skill: 'magic', percent: 1 };
-  assert.throws(() => checkSkills({ ...rules, itemTypes: [{ ...rules.itemTypes[0]!, tool }] }), /items.json.*"magic"/);
+  assert.throws(() => checkSkills({ ...rules, itemTypes: [{ ...rules.itemTypes[0]!, skill: 'magic' }] }), /items.json.*"magic"/);
 });
 
 test('the player manages people through the server', async () => {

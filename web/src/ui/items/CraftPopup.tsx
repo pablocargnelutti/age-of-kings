@@ -3,6 +3,7 @@ import type { CityEconomy, CraftPlace } from '../../api/economyApi.ts';
 import { cancelItems, type ItemType, makeItems } from '../../api/itemApi.ts';
 import { HudPopup } from '../hud/HudPopup.tsx';
 import type { HudGame, HudPopupProps } from '../hud/hudTypes.ts';
+import { describeAttributes, describeModifier } from '../modifiers/describeModifier.ts';
 import { Cost } from '../resources/Cost.tsx';
 import { formatDuration } from '../shared/formatDuration.ts';
 import { nameOf } from '../shared/names.ts';
@@ -10,7 +11,6 @@ import { useEconomyRequest } from '../shared/useEconomyRequest.ts';
 import { useNow } from '../shared/useNow.ts';
 import { CraftProgress } from './CraftProgress.tsx';
 import { countAffordable, findCraftObstacle, multiplyCost } from './craftState.ts';
-import { describeTool } from './describeTool.ts';
 import { getItemPictures } from './getItemPictures.ts';
 
 /** What can be made in a building of the player, and what is being made there. */
@@ -39,21 +39,19 @@ export function CraftPopup({ game, buildingId, onClose }: HudPopupProps & { buil
         />
       )}
       <ul className="item-list is-wide">
-        {world.itemTypes
-          .filter(({ madeAt }) => madeAt === place.buildingType)
-          .map((type) => (
-            <CraftCard
-              key={type.id}
-              type={type}
-              place={place}
-              game={game}
-              economy={economy}
-              picture={pictures.get(type.id)}
-              now={now}
-              isWaiting={isWaiting}
-              onMake={(amount) => void send(() => makeItems(buildingId, type.id, amount))}
-            />
-          ))}
+        {place.itemTypes.map((type) => (
+          <CraftCard
+            key={type.id}
+            type={type}
+            place={place}
+            game={game}
+            economy={economy}
+            picture={pictures.get(type.id)}
+            now={now}
+            isWaiting={isWaiting}
+            onMake={(amount) => void send(() => makeItems(buildingId, type.id, amount))}
+          />
+        ))}
       </ul>
     </HudPopup>
   );
@@ -71,19 +69,27 @@ interface CraftCardProps {
 }
 
 function CraftCard({ type, place, game, economy, picture, now, isWaiting, onMake }: CraftCardProps) {
-  const { resources, researchTypes, skillRules } = game.world;
+  const { resources, researchTypes } = game.world;
   const [wanted, setWanted] = useState(1);
   const most = Math.max(1, countAffordable(type, economy, now));
   // After paying something else there can be less than what was chosen.
   const amount = Math.min(wanted, most);
   const obstacle = findCraftObstacle(type, place, economy, researchTypes, now);
+  const gains = [
+    ...describeAttributes(type.attributes, game.world),
+    ...type.modifiers.map((modifier) => describeModifier(modifier, game.world)),
+  ];
   const owned = economy.items.find(({ item }) => item === type.id)?.amount ?? 0;
   return (
     <li className="item-card">
       <img src={picture} alt="" />
       <h3>{type.name}</h3>
       {type.description && <p>{type.description}</p>}
-      {type.tool && <p className="gain">{describeTool(type.tool, skillRules.skills)}</p>}
+      {gains.map((text) => (
+        <p key={text} className="gain">
+          {text}
+        </p>
+      ))}
       <p>You have {owned}</p>
       <div className="stepper">
         <button type="button" aria-label={`Fewer: ${type.name}`} disabled={amount <= 1} onClick={() => setWanted(amount - 1)}>

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import type { CitiesSummary } from '../../api/cityApi.ts';
 import type { CityEconomy } from '../../api/economyApi.ts';
-import { cancelResearch, type ResearchEffect, type ResearchType, startResearch } from '../../api/researchApi.ts';
+import { cancelResearch, type ResearchType, startResearch } from '../../api/researchApi.ts';
 import { HudPopup } from '../hud/HudPopup.tsx';
 import type { HudGame, HudPopupProps } from '../hud/hudTypes.ts';
+import { describeModifier } from '../modifiers/describeModifier.ts';
 import { Cost } from '../resources/Cost.tsx';
 import { formatDuration } from '../shared/formatDuration.ts';
 import { nameOf } from '../shared/names.ts';
@@ -25,7 +25,8 @@ export function ResearchPopup({ game, buildingId, onClose }: ResearchPopupProps)
   const { send, isWaiting, problem } = useEconomyRequest(updateEconomy);
 
   const place = economy?.studyPlaces.find((other) => other.buildingId === buildingId);
-  const types = world.researchTypes.filter(({ studiedAt }) => !place || studiedAt === place.buildingType);
+  // With what they cost and take for this player.
+  const types = (place ?? economy ?? world).researchTypes;
   // In a single building, the steps before it would not be there.
   const steps = place ? [types] : arrangeInSteps(types);
   const title = place ? `Research: ${nameOf(world.buildingTypes, place.buildingType)}` : 'Research';
@@ -76,11 +77,14 @@ interface ResearchCardProps {
   onCancel: (buildingId: string) => void;
 }
 
-function ResearchCard({ type, state, game, economy, now, isWaiting, onStart, onCancel }: ResearchCardProps) {
+function ResearchCard({ type: general, state, game, economy, now, isWaiting, onStart, onCancel }: ResearchCardProps) {
+  // Its building can make it cheaper or faster.
+  const local = 'place' in state ? state.place.researchTypes.find(({ id }) => id === general.id) : undefined;
+  const type = local ?? general;
   const { buildingTypes, resources, researchTypes } = game.world;
-  const allowed = buildingTypes.filter(({ buildable, requires }) => buildable && requires.includes(type.id));
+  const allowed = buildingTypes.filter(({ buildable, levels }) => buildable && levels[0]!.requires.includes(type.id));
   const reason = describeObstacle(state, nameOf(buildingTypes, type.studiedAt), (id) => nameOf(researchTypes, id));
-  const isLocked = state.kind === 'missingResearch' || state.kind === 'missingBuilding';
+  const isLocked = state.kind === 'missingResearch' || state.kind === 'missingBuilding' || state.kind === 'lowBuilding';
   return (
     <li className={`research-card is-${state.kind}${isLocked ? ' is-locked' : ''}`}>
       <h3>
@@ -89,8 +93,8 @@ function ResearchCard({ type, state, game, economy, now, isWaiting, onStart, onC
       </h3>
       {type.description && <p>{type.description}</p>}
       <ul className="gains">
-        {type.effects.map((effect, index) => (
-          <li key={index}>{describeEffect(effect, game.world)}</li>
+        {type.modifiers.map((modifier, index) => (
+          <li key={index}>{describeModifier(modifier, game.world)}</li>
         ))}
         {allowed.map(({ id, name }) => (
           <li key={id}>Allows: {name}</li>
@@ -170,6 +174,8 @@ function describeObstacle(state: ResearchState, building: string, nameResearch: 
       return `Needs ${state.missing.map(nameResearch).join(', ')}`;
     case 'missingBuilding':
       return `Needs a finished building: ${building}`;
+    case 'lowBuilding':
+      return `Needs level ${state.level}: ${building}`;
     case 'busyBuilding':
       return `Something else is being studied: ${building}`;
     case 'missingResources':
@@ -178,22 +184,5 @@ function describeObstacle(state: ResearchState, building: string, nameResearch: 
       return GAME_PROBLEMS.notEnoughPeople;
     default:
       return undefined;
-  }
-}
-
-function describeEffect(effect: ResearchEffect, { buildingTypes, resources }: CitiesSummary): string {
-  const place = effect.building === undefined ? '' : ` (${nameOf(buildingTypes, effect.building)})`;
-  if (effect.type === 'maxWorkers') return `+${effect.amount} workers${place || ' in every building'}`;
-
-  const change = `${effect.percent < 0 ? '−' : '+'}${Math.abs(effect.percent)} %`;
-  if (effect.type === 'buildTime') return `${change} construction time${place}`;
-  const resource = effect.resource === undefined ? 'every resource' : nameOf(resources, effect.resource).toLowerCase();
-  switch (effect.type) {
-    case 'production':
-      return `${change} ${resource} made${place}`;
-    case 'storage':
-      return `${change} room for ${resource}${place}`;
-    case 'cost':
-      return `${change} ${effect.resource === undefined ? '' : `${resource} `}cost to build${place}`;
   }
 }

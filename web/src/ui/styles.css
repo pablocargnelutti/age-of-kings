@@ -757,6 +757,12 @@ select:disabled {
   color: #8fdc6a;
 }
 
+.selection-panel .upgrade .gains {
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
 .selection-panel .upgrade .cost {
   display: flex;
   flex-wrap: wrap;
