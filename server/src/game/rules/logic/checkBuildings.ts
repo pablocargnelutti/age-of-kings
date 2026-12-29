@@ -14,8 +14,9 @@ export function checkBuildings(map: GameMap, buildingTypes: BuildingType[], reso
 
   const stockIds = resources.map(({ id }) => id);
   const mapIds = summary.resources.map(({ id }) => id);
-  for (const { id, cost, storage, work } of buildingTypes) {
-    const used = [...Object.keys(cost), ...Object.keys(storage), ...(work ? [work.produces] : [])];
+  for (const { id, cost, storage, work, upgrades } of buildingTypes) {
+    const costs = [cost, ...upgrades.map((upgrade) => upgrade.cost)].flatMap((amounts) => Object.keys(amounts));
+    const used = [...costs, ...Object.keys(storage), ...(work ? [work.produces] : [])];
     const unknown = used.find((resource) => !stockIds.includes(resource));
     if (unknown) {
       throw new GameFileError(`buildings.json: "${id}" has the resource "${unknown}", which is not in resources.json`);

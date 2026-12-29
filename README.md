@@ -52,6 +52,9 @@ Then open http://localhost:5173 and create an account. Controls of the map:
   On a touch screen, tap the place and then ✓. Turn it with ⟳ or with the key R, and cancel with × or with Escape.
 - Put people to work in a farm or a lumber camp with − and +, in the panel that opens when you tap it. The bar at the top
   says what your city has, what it makes per minute and how many people are free.
+- See everybody who lives in your city with the button at the bottom or with the key P: what they know, where they work and the tool
+  that they hold. Change their work and their tool there.
+- Upgrade a building, or train people in it, from the panel that opens when you tap it.
 - Open the research with its button at the bottom, or with the key T. The panel of a building where something is studied
   also opens its own.
 - Make tools and weapons with “Make items”, in the panel of a building where something is made. See all of yours in the
@@ -71,13 +74,19 @@ for example `MAP_ID=map2 npm run dev`. Settings can also be written in `server/.
 | `PUT /api/cities/mine` | Gives the player their city the first time. After that, it changes nothing |
 | `POST /api/cities/mine/buildings` | Starts a building: `{ "type": "house", "x": 140, "y": 88, "turn": 0 }`. Answers with it, or with the problem |
 | `DELETE /api/cities/mine/buildings/:buildingId` | Demolishes a building, or cancels its construction. The center of the city stays |
-| `GET /api/cities/mine/economy` | People, food, wood, workplaces, research and items of the player. Nobody else can see them |
+| `GET /api/cities/mine/economy` | People, food, wood, buildings with their level, research and items of the player. Nobody else can see them |
 | `PUT /api/cities/mine/buildings/:buildingId/workers` | Changes how many people work in a building: `{ "workers": 3 }`. Answers with the new economy, or with the problem |
+| `PUT /api/cities/mine/people/:personId/work` | Puts somebody to work in a building: `{ "buildingId": "..." }`. With `null`, they are free. Answers with the new economy, or with the problem |
+| `PUT /api/cities/mine/people/:personId/tool` | Gives somebody a tool of the inventory: `{ "item": "axe" }`. With `null`, they give theirs back |
+| `POST /api/cities/mine/buildings/:buildingId/upgrade` | Starts to give a building its next level. Answers with the new economy, or with the problem |
+| `DELETE /api/cities/mine/buildings/:buildingId/upgrade` | Stops the upgrade. What was paid is lost |
+| `POST /api/cities/mine/buildings/:buildingId/training` | Puts somebody in a training: `{ "training": "farmingBasics", "personId": "..." }`. Answers with the new economy, or with the problem |
+| `DELETE /api/cities/mine/people/:personId/training` | Takes somebody out of their training. What was paid is lost |
 | `POST /api/cities/mine/buildings/:buildingId/research` | Starts to study something there: `{ "research": "basicTools" }`. Answers with the new economy, or with the problem |
 | `DELETE /api/cities/mine/buildings/:buildingId/research` | Stops what is being studied there. What was paid is lost |
 | `POST /api/cities/mine/buildings/:buildingId/items` | Starts to make items there: `{ "item": "axe", "amount": 3 }`. Answers with the new economy, or with the problem |
 | `DELETE /api/cities/mine/buildings/:buildingId/items` | Stops what is being made there. The items that were not started are paid back |
-| `GET /api/cities` | The types of buildings, of research and of items, and every city with its owner and its buildings |
+| `GET /api/cities` | The types of buildings, of research, of items and of training, the skills, and every city with its owner and its buildings |
 | `GET /api/map` | Name, size, terrains, passabilities and resources of the map |
 | `GET /api/map/overview` | Terrain and passability of the whole map, reduced to 256 tiles per side at most |
 | `GET /api/map/chunks/:chunkX/:chunkY` | Terrain, passability, resources and elevation of 50 x 50 tiles |
@@ -113,9 +122,10 @@ server/
       cities/      Where cities appear, and how they are at each moment
       buildings/   Building, demolishing, and where it is possible
       resources/   What a city keeps, makes and pays
-      people/      Who works in each building, and who is free
+      people/      Who lives in a city, what they know, hold and do
       research/    What each player has studied, and what they gain with it
       items/       What is made in the buildings, and the inventory
+      training/    What people learn in the buildings
       rules/       Reads the files of `rules/` and checks that they fit together
       shared/      Helpers that belong to no module
     users/         Accounts, passwords and sessions
@@ -216,10 +226,13 @@ The numbers of the game are in `server/rules/`. Change them and restart the serv
 
 | File | Contents |
 |---|---|
-| `buildings.json` | Types of buildings: `name` for the players, `model`, size in tiles, terrains where they can stand, `buildSeconds` in real time, and whether players can build them (`buildable`). Optional: `requires`, `cost`, `storage`, `work` and `maxDistanceFromCenter` |
-| `research.json` | What players can study: `name` for the players, `studiedAt` with the building, and `researchSeconds` in real time. Optional: `description`, `icon`, `requires`, `cost`, `researchers` and `effects` |
+| `buildings.json` | Types of buildings: `name` for the players, `model`, size in tiles, terrains where they can stand, `buildSeconds` in real time, and whether players can build them (`buildable`). Optional: `requires`, `cost`, `storage`, `work`, `maxDistanceFromCenter` and `upgrades` |
+| `research.json` | What players can study: `name` for the players, `studiedAt` with the building, and `researchSeconds` in real time. Optional: `description`, `icon`, `requires`, `cost`, `researchers`, `skill` and `effects` |
 | `resources.json` | What cities keep: `name` for the players, `startingAmount` of a new city and, optionally, `icon` |
-| `items.json` | What is made in the buildings: `name` for the players, `madeAt` with the building, and `craftSeconds` in real time for each one. Optional: `description`, `model`, `requires`, `cost` and `crafters` |
+| `items.json` | What is made in the buildings: `name` for the players, `madeAt` with the building, and `craftSeconds` in real time for each one. Optional: `description`, `model`, `requires`, `cost`, `crafters`, `skill` and `tool` |
+| `skills.json` | What people can be good at (`skills`), and the `levels` of all of them |
+| `training.json` | What people can learn in a building |
+| `names.json` | Names that new people can have |
 | `cities.json` | `firstBuilding` and `people`, which every city has from the beginning, and `minDistanceBetweenCities`, in tiles between centers. `minGapBetweenBuildings` and `maxGapBetweenBuildings`, in free tiles between edges |
 
 - A player gets their city the first time they enter the game, in one of the free starts, by chance. A start is
@@ -302,7 +315,37 @@ An item looks like this one:
 - `requires` is a list of ids of `research.json`.
 - `model` is the name of a model of `web/src/map/items/itemModels.ts`: `axe`, `sickle`, `shovel`, `pickaxe`, `spear`, `sword`, `bow`
   or `shield`. Its picture is drawn from it. Without it, an item shows a crate.
-- For now, items only go to the inventory. Nobody uses them yet.
+- `tool` is only for what people can hold: `{ "skill": "farming", "percent": 25 }` makes whoever holds it do 25 % more in that skill.
+- `skill` is what the crafters practise. The better they are, the less each item takes. A research can have it too.
+
+In `skills.json`, each level has the `minutes` of practice that it takes, counted from the beginning, and the `percent` that it adds.
+The first one needs 0. `work` in a building has a `skill`: its workers practise it, and with 20 % more in all of them, the building
+makes 20 % more. What the level and the tool of a person give is added up.
+
+`upgrades`, in `buildings.json`, is a list with what each level after the first one takes: `buildSeconds` and, optionally, `cost` and
+`requires`. With two of them, a building can reach level 3. For now, levels only allow better trainings.
+
+A training looks like this one:
+
+```json
+{
+  "id": "farmingPractice",
+  "name": "Farming for apprentices",
+  "skill": "farming",
+  "fromLevel": 2,
+  "toLevel": 3,
+  "taughtAt": "farm",
+  "buildingLevel": 2,
+  "cost": { "food": 60 },
+  "trainingSeconds": 900,
+  "places": 3
+}
+```
+
+- `fromLevel` is the level that a person needs to begin, and `toLevel` the one that they have at the end. The first level is 1.
+- `buildingLevel` is the level that the building `taughtAt` needs.
+- `cost` is for each person, and `places` is how many can be in it at once in each building.
+- Optional: `description`, `requires`, `cost`, `fromLevel` and `buildingLevel`. Without them, the last two are 1.
 
 A new building that makes a new resource only needs these files. First, the resource in `resources.json`:
 

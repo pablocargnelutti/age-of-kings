@@ -16,6 +16,14 @@ export async function readItemTypes(file: string): Promise<ItemType[]> {
       crafters: asWholeNumber(entry.crafters ?? 0, label('crafters')),
     };
     if (entry.description !== undefined) type.description = asString(entry.description, label('description'));
+    if (entry.skill !== undefined) type.skill = asString(entry.skill, label('skill'));
+    if (entry.tool !== undefined) {
+      const tool = asObject(entry.tool, label('tool'));
+      type.tool = {
+        skill: asString(tool.skill, `${label('tool')}, "skill",`),
+        percent: asWholeNumber(tool.percent, `${label('tool')}, "percent",`, 1),
+      };
+    }
     if (entry.model !== undefined) type.model = asString(entry.model, label('model'));
     return type;
   });

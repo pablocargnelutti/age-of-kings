@@ -18,6 +18,7 @@ export async function readResearchTypes(file: string): Promise<ResearchType[]> {
       effects: readEffects(entry.effects ?? [], label('effects')),
     };
     if (entry.description !== undefined) type.description = asString(entry.description, label('description'));
+    if (entry.skill !== undefined) type.skill = asString(entry.skill, label('skill'));
     if (entry.icon !== undefined) type.icon = asString(entry.icon, label('icon'));
     return type;
   });

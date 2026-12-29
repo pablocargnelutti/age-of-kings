@@ -1,0 +1,5 @@
+[
+  { "id": "lesson", "name": "Lesson", "skill": "farming", "toLevel": 2, "taughtAt": "farm", "cost": { "wood": 10 }, "trainingSeconds": 300, "places": 2 },
+  { "id": "masterclass", "name": "Masterclass", "skill": "farming", "fromLevel": 2, "toLevel": 3, "taughtAt": "farm", "buildingLevel": 2, "trainingSeconds": 60, "places": 1 },
+  { "id": "guild", "name": "Guild", "skill": "crafting", "toLevel": 3, "taughtAt": "townCenter", "requires": ["tools"], "trainingSeconds": 60, "places": 5 }
+]

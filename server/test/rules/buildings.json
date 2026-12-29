@@ -40,10 +40,15 @@
     "storage": { "food": 200 },
     "work": {
       "produces": "food",
+      "skill": "farming",
       "maxWorkers": 8,
       "perMinuteWithOneWorker": 3,
       "workerExponent": 0.85
-    }
+    },
+    "upgrades": [
+      { "buildSeconds": 120, "cost": { "wood": 40 } },
+      { "requires": ["tools"], "buildSeconds": 60 }
+    ]
   },
   {
     "id": "lumberCamp",

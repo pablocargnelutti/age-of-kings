@@ -12,8 +12,9 @@ export function checkResearch(
 ): void {
   const has = (things: { id: string }[], id: string) => things.some((thing) => thing.id === id);
 
-  for (const { id, requires } of buildingTypes) {
-    const unknown = requires.find((research) => !has(researchTypes, research));
+  for (const { id, requires, upgrades } of buildingTypes) {
+    const all = [...requires, ...upgrades.flatMap((upgrade) => upgrade.requires)];
+    const unknown = all.find((research) => !has(researchTypes, research));
     if (unknown) throw new GameFileError(`buildings.json: "requires" of "${id}" has the unknown research "${unknown}"`);
   }
   for (const { id, studiedAt, cost, effects } of researchTypes) {

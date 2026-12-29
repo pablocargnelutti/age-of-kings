@@ -61,9 +61,10 @@ server/
       cities/        Dónde aparecen las ciudades y cómo están en cada momento
       buildings/     Construir, demoler y dónde se puede
       resources/     Lo que la ciudad guarda, produce y paga
-      people/        Quién trabaja en cada edificio y quién está libre
+      people/        Quién vive en la ciudad, qué sabe, qué lleva y qué hace
       research/      Qué estudió cada jugador y qué gana con eso
       items/         Lo que se fabrica en los edificios y el inventario
+      training/      Lo que la gente aprende en los edificios
       rules/         Lee todas las reglas y comprueba que encajen entre sí
       shared/        Ayudas que no son de ningún módulo
     users/           Cuentas, contraseñas y sesiones
@@ -177,13 +178,25 @@ La **cuenta** es quién eres: email y contraseña. El **jugador** es quién eres
 **En uso.** Las reglas las aceptó Pablo; la forma de programarlas la eligió Claude.
 
 - **Nada se ejecuta cada minuto.** La ciudad guarda cuánto tenía y a qué hora. `resources/logic/production.ts` calcula lo que tiene ahora cuando alguien pregunta, y por eso se produce también con el juego cerrado o el server apagado.
-- **Antes de cambiar algo que afecta la producción se guarda lo producido hasta ese momento**, con `saveStock`, de `cities/tables/ownCity.ts`. Hoy pasa al construir, al demoler y al asignar gente. Lo nuevo que la cambie tiene que hacer lo mismo.
+- **Antes de cambiar algo que afecta la producción se guarda lo producido hasta ese momento**, con `saveProgress`, de `cities/tables/ownCity.ts`. También guarda lo que aprendió la gente. Hoy pasa al construir, demoler, asignar gente, dar una herramienta, fabricar, investigar y capacitar. Lo nuevo que la cambie tiene que hacer lo mismo.
 - **Un edificio en construcción no produce ni guarda.** El cálculo separa el tiempo de antes y de después de que se termina.
 - **Cada cambio bloquea la fila de su ciudad**, para que dos pedidos a la vez no gasten la misma madera ni usen a la misma persona.
-- **La gente no se guarda una por una.** Cada edificio guarda cuántos trabajan en él; los libres son el resto.
+- **Cada persona se guarda** (**decidido**), en la tabla `people`, con lo que hace y lo que lleva. Quien no tiene ninguna tarea está libre. Ver [Gente, experiencia y capacitación](#gente-experiencia-y-capacitación).
 - **Los recursos que existen son los de `rules/resources.json`**. Son otra lista que la de `maps/resources.json`, que dice qué hay en el mapa.
 - **Solo el dueño ve su economía.** Va en `GET /api/cities/mine/economy`, aparte de `GET /api/cities`, que ven todos.
 - **El web cuenta solo los segundos.** El server envía la cantidad, la producción y la capacidad, y el web suma. Vuelve a preguntar cuando se termina un edificio.
+
+### Gente, experiencia y capacitación
+
+Que el jugador conozca a su gente, que cada persona tenga experiencia en campos que están en un JSON, que lleve herramientas y que los edificios capaciten según su nivel está **decidido**. La forma de programarlo está **en uso**.
+
+- **Una persona hace una sola cosa a la vez:** trabajar, investigar, fabricar o capacitarse. `people/tables/peopleTable.ts` es el único lugar que empieza y termina una tarea.
+- **La experiencia son minutos de práctica**, en la tabla `person_experience`. El nivel no se guarda: sale de los minutos y de `skills.json`.
+- **`cities/logic/advanceCity.ts` calcula lo que pasó desde la última vez.** Parte el tiempo cada vez que algo cambia solo: una obra o una capacitación que termina, o alguien que sube de nivel. Así, cada parte se calcula con lo que rendía cada uno en ese momento.
+- **`people/logic/skills.ts` es el único lugar que dice cuánto rinde alguien**, con su nivel y su herramienta.
+- **Una herramienta en uso sigue contando en `countItem`.** Las que se pueden dar son las que tiene la ciudad menos las que alguien lleva.
+- **El juego elige a los mejores** cuando el jugador pide una cantidad, y para investigar y fabricar. Está en `people/logic/choosePeople.ts`.
+- **Un edificio guarda el nivel al que va**, y cuándo termina la mejora. Quien necesite el nivel usa `findBuildingLevel`, de `buildings/logic/upgrades.ts`.
 
 ### Investigaciones
 
@@ -214,8 +227,8 @@ Que el JSON de los objetos diga dónde se fabrican y cuánto cuestan está **dec
 Que las configuraciones estén en archivos fáciles de cambiar está **decidido**. Las carpetas están **en uso**.
 
 - **`maps/`** tiene lo que depende del mapa, como los lugares de inicio.
-- **`rules/`** tiene los números que valen para cualquier mapa, con un archivo por tema: `buildings.json`, `research.json`, `resources.json`, `items.json`, `cities.json`.
-- **Un edificio o un recurso nuevo no necesita código** (**decidido**). Su nombre, su modelo y lo que produce están en el JSON. El código no pregunta nunca por el id de un edificio: pregunta por sus propiedades. Lo mismo vale para una investigación o un objeto nuevos. Solo hace falta programar un modelo o un icono que todavía no exista.
+- **`rules/`** tiene los números que valen para cualquier mapa, con un archivo por tema: `buildings.json`, `research.json`, `resources.json`, `items.json`, `cities.json`, `skills.json`, `training.json`, `names.json`.
+- **Un edificio o un recurso nuevo no necesita código** (**decidido**). Su nombre, su modelo y lo que produce están en el JSON. El código no pregunta nunca por el id de un edificio: pregunta por sus propiedades. Lo mismo vale para una investigación, un objeto, un campo de experiencia o una capacitación nuevos. Solo hace falta programar un modelo o un icono que todavía no exista.
 - **Los tests usan sus propias reglas**, en `test/rules/`. Así, cambiar un número del juego no rompe ningún test. Uno solo comprueba que las de `rules/` sean válidas.
 - **Se leen al arrancar.** Si algo está mal, el server no arranca y dice el archivo y el dato.
 - **Cada módulo lee su JSON**, en su carpeta `files/`, con las funciones de `game/shared/jsonFile.ts`. `game/rules/` los junta y comprueba lo que depende de más de uno, por ejemplo que un edificio no pida una investigación que no existe.
@@ -253,7 +266,7 @@ web/
       MapView.tsx    El mapa con los menús encima
       session/       Entrar y salir
       hud/           La barra de opciones del juego y el marco de sus popups
-      cities/  buildings/  people/  research/  resources/  items/
+      cities/  buildings/  people/  research/  resources/  items/  training/
       map/           La casilla elegida
       shared/        Lo que usan varios: tiempos, nombres y textos de error
     map/             El mapa 3D, con three.js

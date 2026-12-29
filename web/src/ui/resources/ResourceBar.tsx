@@ -24,14 +24,14 @@ export function ResourceBar({ economy, resources }: { economy: CityEconomy; reso
           </p>
         );
       })}
-      <p title={`${economy.freePeople} of ${economy.people} people have no work`}>
+      <p title={`${economy.freePeople} of ${economy.people.length} people are free`}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="#e9b48c">
           <circle cx="12" cy="7" r="4.5" />
           <path d="M3.5 21.5c0-5 3.5-8.5 8.5-8.5s8.5 3.5 8.5 8.5z" />
         </svg>
         <span className="visually-hidden">People</span>
         <span>
-          <strong>{economy.freePeople}</strong> / {economy.people}
+          <strong>{economy.freePeople}</strong> / {economy.people.length}
           <small>Free</small>
         </span>
       </p>

@@ -15,6 +15,7 @@ import { CraftPopup } from './items/CraftPopup.tsx';
 import { TilePanel } from './map/TilePanel.tsx';
 import { ResearchPopup } from './research/ResearchPopup.tsx';
 import { ResourceBar } from './resources/ResourceBar.tsx';
+import { TrainingPopup } from './training/TrainingPopup.tsx';
 
 export interface MapViewProps {
   map: MapSummary;
@@ -38,6 +39,8 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
   const [studyingAt, setStudyingAt] = useState<string>();
   /** The building where the player is choosing what to make. */
   const [craftingAt, setCraftingAt] = useState<string>();
+  /** The building whose trainings are open. */
+  const [trainingAt, setTrainingAt] = useState<string>();
   /** While the server answers, another click does not build again. */
   const isBuilding = useRef(false);
   const hasCity = world.cities.some((city) => city.playerId === playerId);
@@ -138,6 +141,7 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
           resources={world.resources}
           researchTypes={world.researchTypes}
           itemTypes={world.itemTypes}
+          trainingTypes={world.trainingTypes}
           canDemolish={
             selection.building.city.playerId === playerId && selection.building.building.type !== world.firstBuilding
           }
@@ -145,6 +149,7 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
           onEconomyChange={update}
           onOpenResearch={() => setStudyingAt(selection.building.building.id)}
           onOpenCrafting={() => setCraftingAt(selection.building.building.id)}
+          onOpenTraining={() => setTrainingAt(selection.building.building.id)}
           onDemolished={() => {
             refresh();
             scene.current?.removeBuilding(selection.building.building.id);
@@ -169,6 +174,9 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
       )}
       {craftingAt !== undefined && (
         <CraftPopup game={game} buildingId={craftingAt} onClose={() => setCraftingAt(undefined)} />
+      )}
+      {trainingAt !== undefined && (
+        <TrainingPopup game={game} buildingId={trainingAt} onClose={() => setTrainingAt(undefined)} />
       )}
       <div className="navigation">
         <button type="button" title="Turn (Q)" aria-label="Turn clockwise" onClick={() => scene.current?.turn(1)}>

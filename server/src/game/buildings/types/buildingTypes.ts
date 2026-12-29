@@ -5,6 +5,8 @@ import type { Amounts } from '../../resources/types/resourceTypes.ts';
 export interface Work {
   /** Id of the resource that it adds to the stock of the city. */
   produces: string;
+  /** Id of the skill that its workers practise, and that makes them better at it. */
+  skill?: string;
   maxWorkers: number;
   perMinuteWithOneWorker: number;
   /** With 1, all workers add the same. The smaller it is, the less each extra worker adds. */
@@ -16,6 +18,15 @@ export interface Work {
     /** Tiles from its edges, also diagonally. */
     reach: number;
   };
+}
+
+/** What it takes to give a building one more level. */
+export interface Upgrade {
+  /** Ids of the research that the player has to finish before. */
+  requires: string[];
+  cost: Amounts;
+  /** Real seconds that it takes, without the effects of research. */
+  buildSeconds: number;
 }
 
 /** A kind of building, as `rules/buildings.json` describes it. */
@@ -46,6 +57,8 @@ export interface BuildingType {
    * The city does not grow from them.
    */
   maxDistanceFromCenter?: number;
+  /** How to reach each level after the first one: 2, 3... Without any, it only has one. */
+  upgrades: Upgrade[];
 }
 
 /** How far a new building has to be from the others, in free tiles between their edges, also diagonally. */
@@ -83,6 +96,24 @@ export interface SavedBuilding extends BuildingRequest {
   finishedAt: Date;
 }
 
+/** The level of a building as the database keeps it. */
+export interface UpgradeState {
+  /** The one that it has, or the one that it is being upgraded to. */
+  level: number;
+  upgradeStartedAt: Date | null;
+  upgradeFinishedAt: Date | null;
+}
+
+/** What the player sees of the level of a finished building. */
+export interface FinishedBuilding {
+  buildingId: string;
+  /** Id of its `BuildingType`. */
+  buildingType: string;
+  level: number;
+  /** While it is being upgraded to the next level. */
+  upgrade: { secondsLeft: number; totalSeconds: number } | null;
+}
+
 /** The tiles that a building covers. */
 export interface Footprint extends MapPlace {
   width: number;
@@ -106,4 +137,11 @@ export type SpotProblem =
   | 'tooFarFromCenter';
 
 /** Why something about a building cannot be done. */
-export type BuildingProblem = 'cannotBuildType' | 'buildingNotFound' | 'cannotDemolish' | SpotProblem;
+export type BuildingProblem =
+  | 'cannotBuildType'
+  | 'buildingNotFound'
+  | 'cannotDemolish'
+  | 'cannotUpgrade'
+  | 'alreadyUpgrading'
+  | 'notUpgrading'
+  | SpotProblem;

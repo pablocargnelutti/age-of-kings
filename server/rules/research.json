@@ -7,7 +7,8 @@
     "studiedAt": "townCenter",
     "cost": { "food": 50 },
     "researchSeconds": 120,
-    "researchers": 2
+    "researchers": 2,
+    "skill": "scholarship"
   },
   {
     "id": "cropRotation",
@@ -19,6 +20,7 @@
     "cost": { "food": 100 },
     "researchSeconds": 300,
     "researchers": 2,
+    "skill": "scholarship",
     "effects": [{ "type": "production", "resource": "food", "percent": 20 }]
   },
   {
@@ -31,6 +33,7 @@
     "cost": { "food": 80, "wood": 40 },
     "researchSeconds": 300,
     "researchers": 2,
+    "skill": "scholarship",
     "effects": [{ "type": "production", "resource": "wood", "percent": 20 }]
   },
   {
@@ -43,6 +46,7 @@
     "cost": { "food": 100, "wood": 80 },
     "researchSeconds": 300,
     "researchers": 2,
+    "skill": "scholarship",
     "effects": [{ "type": "buildTime", "percent": -20 }]
   },
   {
@@ -55,6 +59,7 @@
     "cost": { "wood": 150 },
     "researchSeconds": 480,
     "researchers": 2,
+    "skill": "scholarship",
     "effects": [{ "type": "storage", "percent": 25 }]
   },
   {
@@ -66,7 +71,8 @@
     "requires": ["carpentry"],
     "cost": { "food": 120, "wood": 100 },
     "researchSeconds": 480,
-    "researchers": 2
+    "researchers": 2,
+    "skill": "scholarship"
   },
   {
     "id": "education",
@@ -77,6 +83,7 @@
     "requires": ["carpentry"],
     "cost": { "food": 200, "wood": 100 },
     "researchSeconds": 600,
-    "researchers": 2
+    "researchers": 2,
+    "skill": "scholarship"
   }
 ]

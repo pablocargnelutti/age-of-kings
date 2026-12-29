@@ -1,5 +1,7 @@
 import type { CityEconomy as EconomyAnswer } from '../../../server/src/game/cities/types/cityTypes.ts';
 import type { CraftPlace as CraftPlaceAnswer } from '../../../server/src/game/items/types/itemTypes.ts';
+import type { FinishedBuilding as FinishedBuildingAnswer } from '../../../server/src/game/buildings/types/buildingTypes.ts';
+import type { PersonSummary } from '../../../server/src/game/people/types/peopleTypes.ts';
 import type { StudyPlace as StudyPlaceAnswer } from '../../../server/src/game/research/types/researchTypes.ts';
 import { requestAsPlayer } from './http.ts';
 
@@ -8,7 +10,7 @@ export type { Amounts, ResourceType } from '../../../server/src/game/resources/t
 
 export interface StudyPlace extends Omit<StudyPlaceAnswer, 'current'> {
   /** What is being studied, and when it ends in milliseconds of `Date.now()` in this browser. */
-  current: { research: string; finishesAt: number } | undefined;
+  current: { research: string; finishesAt: number; totalSeconds: number } | undefined;
 }
 
 export interface CraftPlace extends Omit<CraftPlaceAnswer, 'current'> {
@@ -16,12 +18,28 @@ export interface CraftPlace extends Omit<CraftPlaceAnswer, 'current'> {
   current: (Omit<NonNullable<CraftPlaceAnswer['current']>, 'secondsLeft'> & { finishesAt: number }) | undefined;
 }
 
-export interface CityEconomy extends Omit<EconomyAnswer, 'secondsToNextChange' | 'studyPlaces' | 'craftPlaces'> {
+type PersonTask = NonNullable<PersonSummary['task']>;
+
+export interface Person extends Omit<PersonSummary, 'task'> {
+  /** What they are doing, and when it ends in milliseconds of `Date.now()` in this browser. Work has no end. */
+  task: (Omit<PersonTask, 'secondsLeft'> & { finishesAt: number | undefined }) | undefined;
+}
+
+export interface FinishedBuilding extends Omit<FinishedBuildingAnswer, 'upgrade'> {
+  /** The upgrade to the next level, and when it ends in milliseconds of `Date.now()` in this browser. */
+  upgrade: { finishesAt: number; totalSeconds: number } | undefined;
+}
+
+type ChangedParts = 'secondsToNextChange' | 'studyPlaces' | 'craftPlaces' | 'people' | 'buildings';
+
+export interface CityEconomy extends Omit<EconomyAnswer, ChangedParts> {
+  people: Person[];
+  buildings: FinishedBuilding[];
   studyPlaces: StudyPlace[];
   craftPlaces: CraftPlace[];
   /** When its amounts were counted, in milliseconds of `Date.now()` in this browser. */
   countedAt: number;
-  /** When a building, a research or an item is finished and the rest is no longer true. `undefined` if there is none. */
+  /** When something is finished, or somebody reaches a level, and the rest is no longer true. `undefined` if there is none. */
   changesAt: number | undefined;
 }
 
@@ -41,21 +59,34 @@ export function stockAt({ stock, countedAt }: CityEconomy, resource: string, now
 }
 
 /** Changes the seconds left for the moments when things end. */
-export function readEconomy({ secondsToNextChange, studyPlaces, craftPlaces, ...economy }: EconomyAnswer): CityEconomy {
+export function readEconomy(answer: EconomyAnswer): CityEconomy {
+  const { secondsToNextChange, studyPlaces, craftPlaces, people, buildings, ...economy } = answer;
   const countedAt = Date.now();
-  const changesAt = secondsToNextChange === null ? undefined : countedAt + secondsToNextChange * 1000;
+  const momentIn = (seconds: number) => countedAt + seconds * 1000;
   return {
     ...economy,
-    studyPlaces: studyPlaces.map(({ current, ...place }) => ({
-      ...place,
-      current: current ? { research: current.research, finishesAt: countedAt + current.secondsLeft * 1000 } : undefined,
+    people: people.map(({ task, ...person }) => {
+      if (!task) return { ...person, task: undefined };
+      const { secondsLeft, ...rest } = task;
+      return { ...person, task: { ...rest, finishesAt: secondsLeft === null ? undefined : momentIn(secondsLeft) } };
+    }),
+    buildings: buildings.map(({ upgrade, ...building }) => ({
+      ...building,
+      upgrade: upgrade
+        ? { finishesAt: momentIn(upgrade.secondsLeft), totalSeconds: upgrade.totalSeconds }
+        : undefined,
     })),
+    studyPlaces: studyPlaces.map(({ current, ...place }) => {
+      if (!current) return { ...place, current: undefined };
+      const { secondsLeft, ...study } = current;
+      return { ...place, current: { ...study, finishesAt: momentIn(secondsLeft) } };
+    }),
     craftPlaces: craftPlaces.map(({ current, ...place }) => {
       if (!current) return { ...place, current: undefined };
       const { secondsLeft, ...order } = current;
-      return { ...place, current: { ...order, finishesAt: countedAt + secondsLeft * 1000 } };
+      return { ...place, current: { ...order, finishesAt: momentIn(secondsLeft) } };
     }),
     countedAt,
-    changesAt,
+    changesAt: secondsToNextChange === null ? undefined : momentIn(secondsToNextChange),
   };
 }

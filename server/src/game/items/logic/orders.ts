@@ -1,4 +1,5 @@
 import type { CityState } from '../../cities/types/cityState.ts';
+import { countHeld } from '../../people/logic/tools.ts';
 import { addSeconds, secondsUntil } from '../../shared/time.ts';
 import type { CraftOrder, CraftPlace, ItemStock, ItemType } from '../types/itemTypes.ts';
 
@@ -19,11 +20,14 @@ export function findNextItemTime(order: CraftOrder, now: Date): Date {
 }
 
 /** What a city has of every type of item. */
-export function countItems({ items, orders }: CityState, itemTypes: ItemType[], now: Date): ItemStock[] {
-  return itemTypes.map(({ id }) => {
-    const made = orders.filter(({ item }) => item === id).reduce((total, order) => total + countMade(order, now), 0);
-    return { item: id, amount: (items[id] ?? 0) + made };
-  });
+export function countItems(city: CityState, itemTypes: ItemType[], now: Date): ItemStock[] {
+  return itemTypes.map(({ id }) => ({ item: id, amount: countItem(city, id, now), inUse: countHeld(city.people, id) }));
+}
+
+/** How many items of a type a city has, also the ones that people hold. */
+export function countItem({ items, orders }: CityState, id: string, now: Date): number {
+  const made = orders.filter(({ item }) => item === id).reduce((total, order) => total + countMade(order, now), 0);
+  return (items[id] ?? 0) + made;
 }
 
 /** The finished buildings of a city where items can be made. */

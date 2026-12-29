@@ -3,12 +3,14 @@ import { improveBuilding } from '../../buildings/logic/improveBuilding.ts';
 import { getFootprint } from '../../buildings/logic/placement.ts';
 import { GameError } from '../../GameError.ts';
 import { findWorkerLimit } from '../../people/logic/workerLimit.ts';
+import { findPeople, saveExperience } from '../../people/tables/peopleTable.ts';
+import type { Person } from '../../people/types/peopleTypes.ts';
 import type { Player } from '../../players/types/playerTypes.ts';
 import { findEffects } from '../../research/logic/effects.ts';
 import { findPlayerResearch } from '../../research/tables/researchTable.ts';
-import { countStock } from '../../resources/logic/production.ts';
 import { replaceStock } from '../../resources/tables/stockTable.ts';
 import type { World } from '../../rules/types/ruleTypes.ts';
+import { addWorkers, advanceCity } from '../logic/advanceCity.ts';
 import type { CityBuilding, CityState } from '../types/cityState.ts';
 
 /** The city of a player as it is now. Fails if they have none in this map. */
@@ -26,13 +28,12 @@ export async function findCity(
 
   const research = await findPlayerResearch(database, player);
   const effects = findEffects(rules.researchTypes, research);
-  const buildings = found.buildings.flatMap((building): CityBuilding[] => {
-    const type = rules.buildingTypes.find(({ id }) => id === building.type);
+  const buildings = found.buildings.flatMap(({ id, type: typeId, x, y, turn, finishedAt, ...building }) => {
+    const type = rules.buildingTypes.find((other) => other.id === typeId);
     if (!type) return [];
-    const workerLimit = findWorkerLimit(map, improveBuilding(type, effects, now), getFootprint(type, building));
-    // The rules may have changed since they were assigned.
-    const workers = Math.min(building.workers, workerLimit);
-    return [{ id: building.id, type, finishedAt: building.finishedAt, workers, workerLimit }];
+    const workerLimit = findWorkerLimit(map, improveBuilding(type, effects, now), getFootprint(type, { x, y, turn }));
+    const { level, upgradeStartedAt, upgradeFinishedAt } = building;
+    return [{ id, type, finishedAt, workerLimit, level, upgradeStartedAt, upgradeFinishedAt }];
   });
   const saved = new Map(found.stock.map(({ resource, amount }) => [resource, amount]));
   const stock = Object.fromEntries(
@@ -41,17 +42,19 @@ export async function findCity(
   const { id, x, y, stockCountedAt } = found;
   // Another request that started later may have been saved first.
   const countedAt = stockCountedAt > now ? stockCountedAt : now;
+  const before = { stock, people: findRightTasks(await findPeople(database, id), buildings) };
+  const progress = advanceCity(before, buildings, effects, rules, stockCountedAt, countedAt);
   return {
     id,
     x,
     y,
-    buildings,
+    ...progress,
+    buildings: addWorkers(buildings, progress.people, rules),
     research,
     effects,
     items: Object.fromEntries(found.items.map(({ item, amount }) => [item, amount])),
     orders: found.buildings.flatMap(({ craftOrder }) => craftOrder ?? []),
     countedAt,
-    stock: countStock(stock, buildings, effects, stockCountedAt, countedAt),
   };
 }
 
@@ -62,8 +65,26 @@ export async function openCity(world: World, transaction: Database, player: Play
   return findCity(world, transaction, player, now);
 }
 
-/** Saves what a city has. It has to happen before anything that changes what it makes or keeps. */
-export async function saveStock(transaction: Database, { id, stock, countedAt }: CityState): Promise<void> {
+/**
+ * Saves what a city has and what its people know. It has to happen before anything that changes what the city makes
+ * or keeps, or what somebody is doing or holding.
+ */
+export async function saveProgress(transaction: Database, { id, stock, people, countedAt }: CityState): Promise<void> {
   await transaction.city.update({ where: { id }, data: { stockCountedAt: countedAt } });
   await replaceStock(transaction, id, stock);
+  await saveExperience(transaction, id, people, countedAt);
+}
+
+/** The rules may have changed since people were assigned: whoever no longer fits in their building is free. */
+function findRightTasks(people: Person[], buildings: Pick<CityBuilding, 'id' | 'type' | 'workerLimit'>[]): Person[] {
+  const places = new Map(buildings.map(({ id, workerLimit }) => [id, workerLimit]));
+  return people.map((person): Person => {
+    if (person.task?.kind !== 'work') return person;
+    const { buildingId } = person.task;
+    const left = places.get(buildingId) ?? 0;
+    if (left === 0) return { ...person, task: null };
+    places.set(buildingId, left - 1);
+    const skill = buildings.find(({ id }) => id === buildingId)!.type.work?.skill ?? null;
+    return { ...person, task: { ...person.task, skill } };
+  });
 }

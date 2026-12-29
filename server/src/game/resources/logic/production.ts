@@ -1,13 +1,16 @@
 import { improveBuilding } from '../../buildings/logic/improveBuilding.ts';
 import type { Work } from '../../buildings/types/buildingTypes.ts';
+import { averageOf } from '../../people/logic/skills.ts';
 import type { TimedEffect } from '../../research/types/researchTypes.ts';
 import type { Amounts, StockBuilding, StockItem } from '../types/resourceTypes.ts';
 
-const MINUTE = 60_000;
-
-/** Each extra worker adds a little less than the one before if `workerExponent` is below 1. */
-export function measureProduction(work: Work, workers: number): number {
-  return workers > 0 ? work.perMinuteWithOneWorker * workers ** work.workerExponent : 0;
+/**
+ * Each extra worker adds a little less than the one before if `workerExponent` is below 1.
+ * `workers` has what each one does compared to a beginner, so with 25 % more in all of them, there is 25 % more.
+ */
+export function measureProduction(work: Work, workers: number[]): number {
+  if (workers.length === 0) return 0;
+  return work.perMinuteWithOneWorker * workers.length ** work.workerExponent * averageOf(workers);
 }
 
 /** How much of a resource a city can keep at a moment. */
@@ -29,33 +32,21 @@ export function measureCityProduction(
   );
 }
 
-/**
- * What a city has now, from what it had at `since`. Nobody has to be playing meanwhile.
- * It only works if the workers, the buildings and the research were the same all that time, except for what was finished.
- */
-export function countStock(
+/** What a city has after some minutes, if nothing else changes in all that time. */
+export function addProduction(
   stock: Amounts,
   buildings: StockBuilding[],
   effects: TimedEffect[],
   since: Date,
-  now: Date,
+  minutes: number,
 ): Amounts {
-  const counted = { ...stock };
-  // The capacity and the production change when something is finished, so the time before and after is counted apart.
-  const ends = [...buildings.map(({ finishedAt }) => finishedAt), ...effects.map((effect) => effect.since)];
-  const changes = ends.filter((time) => time > since && time < now);
-  const times = [since, ...changes.sort((a, b) => a.getTime() - b.getTime()), now];
-  for (let i = 0; i + 1 < times.length; i++) {
-    const start = times[i]!;
-    const minutes = Math.max(0, times[i + 1]!.getTime() - start.getTime()) / MINUTE;
-    for (const resource of Object.keys(counted)) {
-      const before = counted[resource]!;
-      const made = before + measureCityProduction(resource, buildings, effects, start) * minutes;
+  return Object.fromEntries(
+    Object.entries(stock).map(([resource, before]) => {
+      const made = before + measureCityProduction(resource, buildings, effects, since) * minutes;
       // What no longer fits after demolishing a building is not lost, but it does not grow either.
-      counted[resource] = Math.max(before, Math.min(made, measureCapacity(resource, buildings, effects, start)));
-    }
-  }
-  return counted;
+      return [resource, Math.max(before, Math.min(made, measureCapacity(resource, buildings, effects, since)))];
+    }),
+  );
 }
 
 /** What the player sees of the stock of their city. */

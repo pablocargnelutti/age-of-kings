@@ -1,5 +1,6 @@
 import { BuildingsPopup } from '../buildings/BuildingsPopup.tsx';
 import { InventoryPopup } from '../items/InventoryPopup.tsx';
+import { PeoplePopup } from '../people/PeoplePopup.tsx';
 import { ResearchPopup } from '../research/ResearchPopup.tsx';
 import type { HudOption } from './hudTypes.ts';
 
@@ -15,6 +16,17 @@ export const HUD_OPTIONS: HudOption[] = [
       </svg>
     ),
     Popup: BuildingsPopup,
+  },
+  {
+    id: 'people',
+    label: 'People',
+    key: { code: 'KeyP', name: 'P' },
+    icon: (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M8.500 3.500a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM1 20.500c0-4.500 3-7.500 7.500-7.500s7.500 3 7.500 7.500zM16 5a3.500 3.500 0 1 1-.500 7 6 6 0 0 0 .500-7zM16.500 13.500c4 0 6.500 2.700 6.500 7h-5c0-2.900-.600-5.200-2.500-7z" />
+      </svg>
+    ),
+    Popup: PeoplePopup,
   },
   {
     id: 'research',

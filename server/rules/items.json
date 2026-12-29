@@ -7,7 +7,9 @@
     "madeAt": "workshop",
     "cost": { "wood": 20 },
     "craftSeconds": 120,
-    "crafters": 1
+    "crafters": 1,
+    "skill": "crafting",
+    "tool": { "skill": "woodcutting", "percent": 25 }
   },
   {
     "id": "sickle",
@@ -17,7 +19,9 @@
     "madeAt": "workshop",
     "cost": { "wood": 15 },
     "craftSeconds": 120,
-    "crafters": 1
+    "crafters": 1,
+    "skill": "crafting",
+    "tool": { "skill": "farming", "percent": 25 }
   },
   {
     "id": "shovel",
@@ -27,7 +31,9 @@
     "madeAt": "workshop",
     "cost": { "wood": 15 },
     "craftSeconds": 90,
-    "crafters": 1
+    "crafters": 1,
+    "skill": "crafting",
+    "tool": { "skill": "farming", "percent": 10 }
   },
   {
     "id": "pickaxe",
@@ -37,7 +43,8 @@
     "madeAt": "workshop",
     "cost": { "wood": 25 },
     "craftSeconds": 150,
-    "crafters": 1
+    "crafters": 1,
+    "skill": "crafting"
   },
   {
     "id": "spear",
@@ -47,7 +54,8 @@
     "madeAt": "armory",
     "cost": { "wood": 25 },
     "craftSeconds": 180,
-    "crafters": 1
+    "crafters": 1,
+    "skill": "crafting"
   },
   {
     "id": "sword",
@@ -57,7 +65,8 @@
     "madeAt": "armory",
     "cost": { "wood": 50 },
     "craftSeconds": 360,
-    "crafters": 1
+    "crafters": 1,
+    "skill": "crafting"
   },
   {
     "id": "bow",
@@ -67,7 +76,8 @@
     "madeAt": "armory",
     "cost": { "wood": 40 },
     "craftSeconds": 300,
-    "crafters": 1
+    "crafters": 1,
+    "skill": "crafting"
   },
   {
     "id": "shield",
@@ -77,6 +87,7 @@
     "madeAt": "armory",
     "cost": { "wood": 35 },
     "craftSeconds": 240,
-    "crafters": 1
+    "crafters": 1,
+    "skill": "crafting"
   }
 ]

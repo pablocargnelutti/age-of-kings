@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Building, BuildingRequest } from '../../game/buildings/types/buildingTypes.ts';
+import type { CityEconomy } from '../../game/cities/types/cityTypes.ts';
 import { type BuildingParams, buildingParamsSchema, type GameRoutesOptions } from './gameRoutes.ts';
 
 const buildingBodySchema = {
@@ -31,5 +32,17 @@ export async function buildingRoutes(server: FastifyInstance, { game: { building
       await buildings.demolish(database, request.player, request.params.buildingId);
       return reply.code(204).send();
     },
+  );
+
+  server.post<{ Params: BuildingParams }>(
+    '/cities/mine/buildings/:buildingId/upgrade',
+    { schema: { params: buildingParamsSchema } },
+    async (request): Promise<CityEconomy> => buildings.upgrade(database, request.player, request.params.buildingId),
+  );
+
+  server.delete<{ Params: BuildingParams }>(
+    '/cities/mine/buildings/:buildingId/upgrade',
+    { schema: { params: buildingParamsSchema } },
+    async (request): Promise<CityEconomy> => buildings.cancelUpgrade(database, request.player, request.params.buildingId),
   );
 }

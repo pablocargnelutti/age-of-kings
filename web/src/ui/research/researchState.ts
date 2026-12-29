@@ -4,7 +4,7 @@ import type { ResearchType } from '../../api/researchApi.ts';
 /** What a player can do about a research now. The server checks it again. */
 export type ResearchState =
   | { kind: 'done' }
-  | { kind: 'current'; place: StudyPlace; finishesAt: number }
+  | { kind: 'current'; place: StudyPlace; finishesAt: number; totalSeconds: number }
   /** Ids of the research that has to be finished before. */
   | { kind: 'missingResearch'; missing: string[] }
   | { kind: 'missingBuilding' }
@@ -23,7 +23,10 @@ export function findResearchState(
 ): ResearchState {
   if (economy.researched.includes(type.id)) return { kind: 'done' };
   for (const place of economy.studyPlaces) {
-    if (place.current?.research === type.id) return { kind: 'current', place, finishesAt: place.current.finishesAt };
+    const { current } = place;
+    if (current?.research === type.id) {
+      return { kind: 'current', place, finishesAt: current.finishesAt, totalSeconds: current.totalSeconds };
+    }
   }
 
   const missing = type.requires.filter((id) => !economy.researched.includes(id));

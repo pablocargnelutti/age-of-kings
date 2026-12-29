@@ -3,6 +3,8 @@ import { describeBuilding } from '../buildings/logic/describeBuilding.ts';
 import { placeAround } from '../buildings/logic/placement.ts';
 import { findFootprints, insertFinishedBuilding } from '../buildings/tables/buildingTable.ts';
 import { GameError } from '../GameError.ts';
+import { pickNames } from '../people/logic/choosePeople.ts';
+import { insertPeople } from '../people/tables/peopleTable.ts';
 import { findPlayerNames } from '../players/tables/playerTable.ts';
 import type { Player } from '../players/types/playerTypes.ts';
 import type { World } from '../rules/types/ruleTypes.ts';
@@ -38,6 +40,8 @@ export class Cities {
       researchTypes: rules.researchTypes,
       resources: rules.resources,
       itemTypes: rules.itemTypes,
+      skillRules: rules.skills,
+      trainingTypes: rules.trainingTypes,
       gapRules: { minGapBetweenBuildings, maxGapBetweenBuildings },
       firstBuilding: firstBuilding.id,
       cities,
@@ -63,6 +67,7 @@ export class Cities {
 
       const { firstBuilding } = rules.cities;
       const cityId = await insertCity(transaction, player, map.id, start);
+      await insertPeople(transaction, cityId, pickNames(rules.names, rules.cities.people, random));
       await insertFinishedBuilding(transaction, cityId, { type: firstBuilding.id, ...placeAround(start, firstBuilding) });
     });
   }

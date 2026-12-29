@@ -1,3 +1,4 @@
+import { GameFileError } from '../../shared/GameFileError.ts';
 import {
   asAmounts,
   asBoolean,
@@ -10,7 +11,7 @@ import {
   asWholeNumber,
   readJson,
 } from '../../shared/jsonFile.ts';
-import type { BuildingType, Work } from '../types/buildingTypes.ts';
+import type { BuildingType, Upgrade, Work } from '../types/buildingTypes.ts';
 
 export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
   const types = asList(await readJson(file), `${file}:`).map((item, index): BuildingType => {
@@ -32,6 +33,7 @@ export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
       requires: asIds(entry.requires ?? [], `${file}: "requires" of "${id}"`),
       cost: asAmounts(entry.cost ?? {}, `${file}: "cost" of "${id}"`),
       storage: asAmounts(entry.storage ?? {}, `${file}: "storage" of "${id}"`),
+      upgrades: readUpgrades(entry.upgrades ?? [], `${file}: "upgrades" of "${id}"`),
     };
     if (entry.work !== undefined) type.work = readWork(entry.work, `${file}: "work" of "${id}"`);
     if (entry.maxDistanceFromCenter !== undefined) {
@@ -44,6 +46,18 @@ export async function readBuildingTypes(file: string): Promise<BuildingType[]> {
   return types;
 }
 
+function readUpgrades(value: unknown, label: string): Upgrade[] {
+  if (!Array.isArray(value)) throw new GameFileError(`${label} must be a list`);
+  return value.map((item: unknown): Upgrade => {
+    const entry = asObject(item, `${label}: each one`);
+    return {
+      requires: asIds(entry.requires ?? [], `${label}, "requires",`),
+      cost: asAmounts(entry.cost ?? {}, `${label}, "cost",`),
+      buildSeconds: asWholeNumber(entry.buildSeconds, `${label}, "buildSeconds",`),
+    };
+  });
+}
+
 function readWork(value: unknown, label: string): Work {
   const entry = asObject(value, label);
   const work: Work = {
@@ -52,6 +66,7 @@ function readWork(value: unknown, label: string): Work {
     perMinuteWithOneWorker: asPositiveNumber(entry.perMinuteWithOneWorker, `${label}, "perMinuteWithOneWorker",`),
     workerExponent: asPositiveNumber(entry.workerExponent, `${label}, "workerExponent",`),
   };
+  if (entry.skill !== undefined) work.skill = asString(entry.skill, `${label}, "skill",`);
   if (entry.gathers !== undefined) {
     const gathers = asObject(entry.gathers, `${label}, "gathers",`);
     work.gathers = {

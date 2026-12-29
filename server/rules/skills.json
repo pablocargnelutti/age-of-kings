@@ -1,0 +1,15 @@
+{
+  "levels": [
+    { "name": "Novice", "minutes": 0, "percent": 0 },
+    { "name": "Apprentice", "minutes": 30, "percent": 10 },
+    { "name": "Skilled", "minutes": 180, "percent": 20 },
+    { "name": "Expert", "minutes": 720, "percent": 35 },
+    { "name": "Master", "minutes": 2880, "percent": 50 }
+  ],
+  "skills": [
+    { "id": "farming", "name": "Farming" },
+    { "id": "woodcutting", "name": "Woodcutting" },
+    { "id": "crafting", "name": "Crafting" },
+    { "id": "scholarship", "name": "Scholarship" }
+  ]
+}
