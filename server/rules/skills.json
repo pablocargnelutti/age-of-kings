@@ -1,0 +1,15 @@
+{
+  "levels": [
+    { "name": "Novice", "minutes": 0 },
+    { "name": "Apprentice", "minutes": 30, "modifiers": [{ "attribute": "performance", "percent": 10 }] },
+    { "name": "Skilled", "minutes": 180, "modifiers": [{ "attribute": "performance", "percent": 20 }] },
+    { "name": "Expert", "minutes": 720, "modifiers": [{ "attribute": "performance", "percent": 35 }] },
+    { "name": "Master", "minutes": 2880, "modifiers": [{ "attribute": "performance", "percent": 50 }] }
+  ],
+  "skills": [
+    { "id": "farming", "name": "Farming" },
+    { "id": "woodcutting", "name": "Woodcutting" },
+    { "id": "crafting", "name": "Crafting" },
+    { "id": "scholarship", "name": "Scholarship" }
+  ]
+}

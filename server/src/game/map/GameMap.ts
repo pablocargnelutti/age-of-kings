@@ -1,32 +1,16 @@
-import type { MapChunk, MapOverview, MapSummary, Passability, Resource, Terrain } from './mapTypes.ts';
+import { readMapFolder } from './files/mapFolder.ts';
+import type { GameMapData, MapChunk, MapOverview, MapPlace, MapSummary, MapTile } from './types/mapTypes.ts';
 
 export const CHUNK_SIZE = 50;
 /** Longest side of the overview. A bigger map skips tiles to fit. */
 export const MAX_OVERVIEW_SIZE = 256;
-
-export interface GameMapData {
-  id: string;
-  name: string;
-  width: number;
-  height: number;
-  terrains: Terrain[];
-  passabilities: Passability[];
-  resources: Resource[];
-  /** One value per tile, row by row: a position in `terrains`. */
-  terrainLayer: Uint8Array;
-  /** One value per tile, row by row: a position in `passabilities`. */
-  passabilityLayer: Uint8Array;
-  /** One value per tile, row by row: a position in `resources`. */
-  resourceLayer: Uint8Array;
-  /** One value per tile, row by row: elevation in tiles. */
-  elevationLayer: Float32Array;
-}
 
 /** The map as the game uses it: numbers in memory, with no trace of the images it came from. */
 export class GameMap {
   readonly id: string;
   readonly width: number;
   readonly height: number;
+  readonly starts: readonly MapPlace[];
   private readonly data: GameMapData;
   private readonly maxElevation: number;
 
@@ -34,6 +18,7 @@ export class GameMap {
     this.id = data.id;
     this.width = data.width;
     this.height = data.height;
+    this.starts = data.starts;
     this.data = data;
     this.maxElevation = data.elevationLayer.reduce((highest, value) => Math.max(highest, value), 0);
   }
@@ -50,6 +35,18 @@ export class GameMap {
       terrains,
       passabilities,
       resources,
+    };
+  }
+
+  /** Returns `undefined` when the tile is outside the map. */
+  getTile(x: number, y: number): MapTile | undefined {
+    if (x < 0 || y < 0 || x >= this.width || y >= this.height) return undefined;
+    const { terrains, passabilities, resources, terrainLayer, passabilityLayer, resourceLayer } = this.data;
+    const tile = y * this.width + x;
+    return {
+      terrain: terrains[terrainLayer[tile]!]!,
+      passability: passabilities[passabilityLayer[tile]!]!,
+      resource: resources[resourceLayer[tile]!]!,
     };
   }
 
@@ -100,4 +97,12 @@ export class GameMap {
       elevation: cut(this.data.elevationLayer).map((value) => Math.round(value * 100) / 100),
     };
   }
+}
+
+/**
+ * Builds a map from its folder. Throws a `GameFileError` that names the file, and the
+ * pixel when there is one, if anything in the folder is wrong.
+ */
+export async function loadMap(mapsDirectory: string, mapId: string): Promise<GameMap> {
+  return new GameMap(await readMapFolder(mapsDirectory, mapId));
 }

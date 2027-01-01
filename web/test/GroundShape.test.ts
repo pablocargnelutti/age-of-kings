@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { calculateGround } from '../src/map/groundData.ts';
-import { GroundShape, highestGround, SAMPLES_PER_TILE, SEA_LEVEL } from '../src/map/GroundShape.ts';
-import { MountainRelief } from '../src/map/MountainRelief.ts';
-import { TileStore } from '../src/map/TileStore.ts';
+import { calculateGround } from '../src/map/ground/groundData.ts';
+import { GroundShape, highestGround, SAMPLES_PER_TILE, SEA_LEVEL } from '../src/map/ground/GroundShape.ts';
+import { MountainRelief } from '../src/map/ground/MountainRelief.ts';
+import { TileStore } from '../src/map/ground/TileStore.ts';
 
 const CHUNK_SIZE = 20;
 const MAX_ELEVATION = 6;

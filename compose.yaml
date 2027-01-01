@@ -1,0 +1,15 @@
+# The database for development. Start it with: docker compose up -d
+services:
+  database:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      # Only this computer can connect.
+      - 127.0.0.1:5432:5432
+    volumes:
+      - database:/var/lib/postgresql
+
+volumes:
+  database:

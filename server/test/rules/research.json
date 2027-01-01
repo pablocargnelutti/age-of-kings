@@ -1,0 +1,51 @@
+[
+  {
+    "id": "tools",
+    "name": "Tools",
+    "studiedAt": "townCenter",
+    "cost": { "wood": 20 },
+    "researchSeconds": 120,
+    "researchers": 2,
+    "modifiers": [
+      { "attribute": "production", "percent": 50, "resource": "food" },
+      { "attribute": "buildTime", "percent": -50 }
+    ]
+  },
+  {
+    "id": "barns",
+    "name": "Barns",
+    "studiedAt": "farm",
+    "requires": ["tools"],
+    "researchSeconds": 60,
+    "modifiers": [{ "attribute": "storage", "percent": 25 }]
+  },
+  {
+    "id": "crews",
+    "name": "Crews",
+    "studiedAt": "farm",
+    "researchSeconds": 60,
+    "modifiers": [
+      { "attribute": "maxWorkers", "amount": 2, "target": { "building": "farm" } },
+      {
+        "attribute": "buildCost",
+        "percent": -10,
+        "resource": "wood",
+        "target": { "building": "house" }
+      }
+    ]
+  },
+  {
+    "id": "census",
+    "name": "Census",
+    "studiedAt": "townCenter",
+    "researchSeconds": 60,
+    "researchers": 11
+  },
+  {
+    "id": "treasure",
+    "name": "Treasure",
+    "studiedAt": "townCenter",
+    "cost": { "wood": 101 },
+    "researchSeconds": 60
+  }
+]

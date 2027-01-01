@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { MountainRelief } from '../src/map/MountainRelief.ts';
+import { MountainRelief } from '../src/map/ground/MountainRelief.ts';
 
 const reliefFile = await readFile(new URL('../src/assets/mountain-relief.bin', import.meta.url));
 const relief = new MountainRelief(new Uint16Array(new Uint8Array(reliefFile).buffer));

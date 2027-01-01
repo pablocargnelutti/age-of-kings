@@ -1,0 +1,150 @@
+[
+  {
+    "id": "townCenter",
+    "name": "Town center",
+    "model": "townCenter",
+    "buildable": false,
+    "size": { "x": 4, "y": 4 },
+    "terrains": ["valley", "snow"],
+    "storage": { "food": 200, "wood": 200 },
+    "levels": [{ "buildSeconds": 0 }]
+  },
+  {
+    "id": "house",
+    "name": "House",
+    "model": "house",
+    "buildable": true,
+    "size": { "x": 2, "y": 2 },
+    "terrains": ["valley", "snow"],
+    "levels": [{ "cost": { "wood": 30 }, "buildSeconds": 60 }]
+  },
+  {
+    "id": "workshop",
+    "name": "Workshop",
+    "model": "workshop",
+    "buildable": true,
+    "size": { "x": 3, "y": 3 },
+    "terrains": ["valley", "snow"],
+    "levels": [
+      { "requires": ["basicTools"], "cost": { "wood": 60 }, "buildSeconds": 180 },
+      {
+        "cost": { "wood": 100 },
+        "buildSeconds": 240,
+        "modifiers": [{ "attribute": "craftTime", "percent": -10 }],
+        "unlocks": { "training": ["craftingPractice"] }
+      },
+      {
+        "cost": { "food": 100, "wood": 180 },
+        "buildSeconds": 600,
+        "modifiers": [{ "attribute": "craftTime", "percent": -10 }],
+        "unlocks": { "training": ["craftingSecrets"] }
+      }
+    ]
+  },
+  {
+    "id": "farm",
+    "name": "Farm",
+    "model": "farm",
+    "buildable": true,
+    "size": { "x": 4, "y": 4 },
+    "terrains": ["valley", "snow"],
+    "storage": { "food": 200 },
+    "work": {
+      "produces": "food",
+      "skill": "farming",
+      "maxWorkers": 8,
+      "perMinuteWithOneWorker": 3,
+      "workerExponent": 0.85
+    },
+    "levels": [
+      { "buildSeconds": 120 },
+      {
+        "cost": { "wood": 60 },
+        "buildSeconds": 180,
+        "modifiers": [{ "attribute": "production", "percent": 10 }, { "attribute": "storage", "percent": 25 }],
+        "unlocks": { "training": ["farmingPractice"] }
+      },
+      {
+        "cost": { "food": 100, "wood": 150 },
+        "buildSeconds": 480,
+        "modifiers": [{ "attribute": "production", "percent": 10 }, { "attribute": "storage", "percent": 25 }],
+        "unlocks": { "training": ["farmingSecrets"] }
+      }
+    ]
+  },
+  {
+    "id": "lumberCamp",
+    "name": "Lumber camp",
+    "model": "lumberCamp",
+    "buildable": true,
+    "size": { "x": 3, "y": 3 },
+    "terrains": ["valley", "snow"],
+    "maxDistanceFromCenter": 40,
+    "storage": { "wood": 300 },
+    "work": {
+      "produces": "wood",
+      "skill": "woodcutting",
+      "maxWorkers": 8,
+      "perMinuteWithOneWorker": 3,
+      "workerExponent": 0.85,
+      "gathers": { "mapResource": "wood", "reach": 5 }
+    },
+    "levels": [
+      { "buildSeconds": 120 },
+      {
+        "cost": { "wood": 60 },
+        "buildSeconds": 180,
+        "modifiers": [{ "attribute": "production", "percent": 10 }, { "attribute": "storage", "percent": 25 }],
+        "unlocks": { "training": ["woodcuttingPractice"] }
+      },
+      {
+        "cost": { "food": 100, "wood": 150 },
+        "buildSeconds": 480,
+        "modifiers": [{ "attribute": "production", "percent": 10 }, { "attribute": "storage", "percent": 25 }],
+        "unlocks": { "training": ["woodcuttingSecrets"] }
+      }
+    ]
+  },
+  {
+    "id": "watchtower",
+    "name": "Watchtower",
+    "model": "watchtower",
+    "buildable": true,
+    "size": { "x": 2, "y": 2 },
+    "terrains": ["valley", "snow"],
+    "attributes": { "defense": 50 },
+    "levels": [{ "requires": ["watchkeeping"], "cost": { "wood": 80 }, "buildSeconds": 300 }]
+  },
+  {
+    "id": "school",
+    "name": "School",
+    "model": "workshop",
+    "buildable": true,
+    "size": { "x": 3, "y": 3 },
+    "terrains": ["valley", "snow"],
+    "levels": [
+      { "requires": ["education"], "cost": { "wood": 120 }, "buildSeconds": 240 },
+      {
+        "cost": { "wood": 150 },
+        "buildSeconds": 300,
+        "modifiers": [{ "attribute": "trainingTime", "percent": -10 }],
+        "unlocks": { "training": ["scholarshipPractice"] }
+      },
+      {
+        "cost": { "food": 150, "wood": 200 },
+        "buildSeconds": 720,
+        "modifiers": [{ "attribute": "trainingTime", "percent": -10 }],
+        "unlocks": { "training": ["scholarshipSecrets"] }
+      }
+    ]
+  },
+  {
+    "id": "armory",
+    "name": "Armory",
+    "model": "workshop",
+    "buildable": true,
+    "size": { "x": 3, "y": 3 },
+    "terrains": ["valley", "snow"],
+    "levels": [{ "requires": ["carpentry"], "cost": { "wood": 100 }, "buildSeconds": 240 }]
+  }
+]

@@ -1,11 +1,11 @@
 // Starts the server and the web client together. Ctrl+C stops both.
 // Usage: node start.mjs
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 
-const { HOST = '127.0.0.1', PORT = '3000' } = process.env;
+const { HOST = '127.0.0.1', PORT = '3100' } = process.env;
 const serverHost = HOST === '0.0.0.0' ? '127.0.0.1' : HOST;
 
 // The programs run directly instead of through `npm run dev`, so that stopping them leaves nothing behind.
@@ -21,13 +21,27 @@ const parts = [
 ].map((part) => ({ ...part, cwd: path.join(import.meta.dirname, part.name) }));
 
 for (const { name, cwd } of parts) {
-  if (existsSync(path.join(cwd, 'node_modules'))) continue;
+  if (hasCurrentDependencies(cwd)) continue;
   console.log(`Installing the dependencies of ${name}...`);
   const { status } = spawnSync('npm install', { cwd, stdio: 'inherit', shell: true });
   if (status !== 0) {
     console.error(`Could not install the dependencies of ${name}`);
     process.exit(1);
   }
+}
+
+console.log('Updating the database...');
+const migration = spawnSync('npm run --silent migrate', { cwd: parts[0].cwd, stdio: 'inherit', shell: true });
+if (migration.status !== 0) {
+  console.error('Could not update the database. If PostgreSQL is not running, start it with: docker compose up -d');
+  process.exit(1);
+}
+
+/** False if they are missing, or if `package-lock.json` changed after installing them. */
+function hasCurrentDependencies(cwd) {
+  const installed = path.join(cwd, 'node_modules/.package-lock.json');
+  if (!existsSync(installed)) return false;
+  return statSync(installed).mtimeMs >= statSync(path.join(cwd, 'package-lock.json')).mtimeMs;
 }
 
 const children = [];

@@ -1,0 +1,4 @@
+[
+  { "id": "food", "name": "Food", "icon": "wheat", "startingAmount": 0 },
+  { "id": "wood", "name": "Wood", "icon": "log", "startingAmount": 100 }
+]

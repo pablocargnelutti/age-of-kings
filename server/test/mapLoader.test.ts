@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { PNG } from 'pngjs';
-import { loadMap } from '../src/game/map/mapLoader.ts';
+import { loadMap } from '../src/game/map/GameMap.ts';
 
 const GREEN = [0x60, 0xb0, 0x40];
 const BLUE = [0x20, 0x60, 0xc0];
@@ -31,6 +31,7 @@ beforeEach(async () => {
     name: 'Tiny',
     layers: { terrain: 'terrain.png', passability: 'passability.png', resources: 'resources.png' },
   });
+  await writeJson('tiny/starts.json', [{ x: 0, y: 0 }]);
   await writeImage('tiny/terrain.png', 2, [GREEN, BLUE]);
   await writeImage('tiny/passability.png', 2, [LAND, SHIP]);
   await writeImage('tiny/resources.png', 2, [BLACK, BLACK]);
@@ -81,6 +82,11 @@ test('rejects a passability that does not match the terrain', async () => {
 test('rejects layers of different sizes', async () => {
   await writeImage('tiny/resources.png', 1, [BLACK]);
   await assert.rejects(loadMap(mapsDirectory, 'tiny'), /resources\.png: is 1 x 1 pixels/);
+});
+
+test('rejects a start outside the map', async () => {
+  await writeJson('tiny/starts.json', [{ x: 2, y: 0 }]);
+  await assert.rejects(loadMap(mapsDirectory, 'tiny'), /starts\.json: \(2, 0\) is outside the map/);
 });
 
 test('rejects a map that does not exist', async () => {

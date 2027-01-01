@@ -1,0 +1,42 @@
+.message,
+.sign-in {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: 16px;
+  background: linear-gradient(rgb(20 10 2 / 55%), rgb(20 10 2 / 55%)), var(--wood);
+}
+
+.message .panel {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.sign-in form {
+  display: grid;
+  gap: 14px;
+  width: min(400px, 100vw - 32px);
+  padding: 22px 26px;
+  border-width: 10px;
+}
+
+.sign-in h1 {
+  padding-bottom: 10px;
+  border-bottom: 3px double var(--line);
+  font-size: 36px;
+  text-align: center;
+}
+
+.sign-in label {
+  display: grid;
+  gap: 4px;
+  font-weight: 700;
+}
+
+.sign-in small {
+  font-weight: 400;
+}

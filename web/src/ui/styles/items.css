@@ -1,0 +1,65 @@
+.amount {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  box-sizing: border-box;
+  min-width: 32px;
+  padding: 0 8px;
+  border-radius: 16px;
+  color: var(--on-accent);
+  background: var(--accent);
+  font-size: 18px;
+  line-height: 32px;
+}
+
+.is-empty .amount {
+  color: var(--ink);
+  background: var(--slot);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 20px;
+}
+
+.stepper button {
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--brown);
+  border-radius: 50%;
+  background: linear-gradient(#f6e4b6, #d9bd82);
+  font-size: 24px;
+  line-height: 1;
+  text-align: center;
+}
+
+.stepper button:disabled {
+  opacity: 0.45;
+}
+
+.picture-card > .button {
+  align-self: stretch;
+  /* The buttons of a row are at the same height. */
+  margin-top: auto;
+}
+
+.current-order {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  border: 2px solid #c07a14;
+  background: #ffe9a8;
+}
+
+.current-order img {
+  width: 88px;
+  height: 88px;
+}
+
+.current-order > div {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}

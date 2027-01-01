@@ -1,0 +1,87 @@
+[
+  {
+    "id": "townCenter",
+    "name": "Town center",
+    "model": "townCenter",
+    "buildable": false,
+    "size": { "x": 4, "y": 4 },
+    "terrains": ["valley", "snow"],
+    "storage": { "food": 200, "wood": 200 },
+    "levels": [{ "buildSeconds": 0 }]
+  },
+  {
+    "id": "house",
+    "name": "House",
+    "model": "house",
+    "buildable": true,
+    "size": { "x": 2, "y": 2 },
+    "terrains": ["valley", "snow"],
+    "levels": [{ "cost": { "wood": 30 }, "buildSeconds": 60 }]
+  },
+  {
+    "id": "workshop",
+    "name": "Workshop",
+    "model": "workshop",
+    "buildable": true,
+    "size": { "x": 3, "y": 3 },
+    "terrains": ["valley", "snow"],
+    "levels": [{ "cost": { "wood": 60 }, "buildSeconds": 180 }]
+  },
+  {
+    "id": "farm",
+    "name": "Farm",
+    "model": "farm",
+    "buildable": true,
+    "size": { "x": 4, "y": 4 },
+    "terrains": ["valley", "snow"],
+    "storage": { "food": 200 },
+    "work": {
+      "produces": "food",
+      "skill": "farming",
+      "maxWorkers": 8,
+      "perMinuteWithOneWorker": 3,
+      "workerExponent": 0.85
+    },
+    "levels": [
+      { "buildSeconds": 120 },
+      { "cost": { "wood": 40 }, "buildSeconds": 120, "unlocks": { "training": ["masterclass"] } },
+      { "requires": ["tools"], "buildSeconds": 60 }
+    ]
+  },
+  {
+    "id": "lumberCamp",
+    "name": "Lumber camp",
+    "model": "lumberCamp",
+    "buildable": true,
+    "size": { "x": 3, "y": 3 },
+    "terrains": ["valley", "snow"],
+    "maxDistanceFromCenter": 40,
+    "storage": { "wood": 300 },
+    "work": {
+      "produces": "wood",
+      "maxWorkers": 8,
+      "perMinuteWithOneWorker": 3,
+      "workerExponent": 0.85,
+      "gathers": { "mapResource": "wood", "reach": 5 }
+    },
+    "levels": [{ "buildSeconds": 120 }]
+  },
+  {
+    "id": "watchtower",
+    "name": "Watchtower",
+    "model": "watchtower",
+    "buildable": true,
+    "size": { "x": 2, "y": 2 },
+    "terrains": ["valley", "snow"],
+    "levels": [{ "cost": { "wood": 80 }, "buildSeconds": 300 }]
+  },
+  {
+    "id": "library",
+    "name": "Library",
+    "model": "workshop",
+    "buildable": true,
+    "size": { "x": 3, "y": 3 },
+    "terrains": ["valley", "snow"],
+    "levels": [{ "requires": ["tools"], "buildSeconds": 100 }]
+  }
+]
