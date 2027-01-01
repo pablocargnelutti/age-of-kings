@@ -26,7 +26,10 @@ export function WorkerControls(props: WorkerControlsProps) {
   const names = economy.people
     .filter(({ task }) => task?.kind === 'work' && task.buildingId === buildingId)
     .map(({ name }) => name);
-  const most = Math.min(maxWorkers, workplace.workers + economy.freePeople);
+  /** Everybody who could work here: the ones who already do, and the free ones. */
+  const available = workplace.workers + economy.freePeople;
+  const most = Math.min(maxWorkers, available);
+  const free = Math.max(0, available - workers);
 
   const change = async (count: number) => {
     setWanted(count);
@@ -67,6 +70,9 @@ export function WorkerControls(props: WorkerControlsProps) {
           +
         </button>
       </div>
+      <p>
+        {free} of {economy.people.length} people are free
+      </p>
       {names.length > 0 && <p>{names.join(', ')}</p>}
       <p>
         {nameOf(resources, produces)}: +{formatRate(perMinute)} per minute

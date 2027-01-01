@@ -1,6 +1,5 @@
 import type { Building as BuildingAnswer, BuildingRequest } from '../../../server/src/game/buildings/types/buildingTypes.ts';
-import type { CityEconomy as EconomyAnswer } from '../../../server/src/game/cities/types/cityTypes.ts';
-import { type CityEconomy, readEconomy } from './economyApi.ts';
+import { type CityEconomy, requestEconomy } from './economyApi.ts';
 import { requestAsPlayer } from './http.ts';
 
 export type {
@@ -36,14 +35,14 @@ export async function demolish(buildingId: string): Promise<void> {
 }
 
 /** Starts to give a building of the player its next level. */
-export async function upgradeBuilding(buildingId: string): Promise<CityEconomy> {
+export function upgradeBuilding(buildingId: string): Promise<CityEconomy> {
   const url = `/api/cities/mine/buildings/${buildingId}/upgrade`;
-  return readEconomy(await requestAsPlayer<EconomyAnswer>(url, { method: 'POST' }));
+  return requestEconomy(url, { method: 'POST' });
 }
 
-export async function cancelUpgrade(buildingId: string): Promise<CityEconomy> {
+export function cancelUpgrade(buildingId: string): Promise<CityEconomy> {
   const url = `/api/cities/mine/buildings/${buildingId}/upgrade`;
-  return readEconomy(await requestAsPlayer<EconomyAnswer>(url, { method: 'DELETE' }));
+  return requestEconomy(url, { method: 'DELETE' });
 }
 
 /** Changes the seconds left for the moment when it ends. */
