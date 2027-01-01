@@ -1,0 +1,146 @@
+.tree-scroll {
+  overflow: auto;
+  /* Room for the rings and the badges of the nodes. */
+  padding: 12px 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgb(201 171 112 / 30%);
+}
+
+.tree {
+  position: relative;
+  margin: 0 auto;
+}
+
+.tree > svg path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3;
+}
+
+.tree > svg .is-open {
+  stroke: var(--accent);
+}
+
+.tree > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  background: #fbeecb;
+  box-shadow: 0 3px 0 var(--line);
+  line-height: 1.1;
+}
+
+.node > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.node > .icon:first-child {
+  width: 36px;
+  height: 36px;
+}
+
+.node .bar {
+  height: 6px;
+  margin-top: 3px;
+}
+
+/* What marks it as done or locked, on its corner. */
+.node > .icon:last-child:not(:first-child) {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+}
+
+.node:hover {
+  background: #fff8e2;
+}
+
+.node.is-done {
+  border-color: #4c7a2c;
+}
+
+.node.is-current {
+  border-color: #c07a14;
+  background: #ffe9a8;
+}
+
+.node.is-locked {
+  background: #d5bf92;
+}
+
+.node.is-locked > .icon:first-child {
+  filter: grayscale(0.8);
+}
+
+.node.is-locked small {
+  color: #5a3f22;
+}
+
+.node[aria-pressed='true'] {
+  box-shadow: 0 0 0 4px var(--accent);
+}
+
+.research-card {
+  grid-template-columns: auto minmax(0, 1fr) minmax(260px, auto);
+  align-items: center;
+  gap: 18px;
+}
+
+.research-card > .icon {
+  width: 60px;
+  height: 60px;
+}
+
+.research-card h3 {
+  font-size: 24px;
+}
+
+.research-action {
+  display: grid;
+  gap: 6px;
+  max-width: 360px;
+}
+
+.research-action .done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--good);
+  font-weight: 700;
+}
+
+@media (width < 700px) {
+  .tree-scroll {
+    max-height: 42dvh;
+  }
+
+  .research-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px 12px;
+  }
+
+  .research-card > .icon {
+    align-self: start;
+    width: 44px;
+    height: 44px;
+  }
+
+  .research-action {
+    grid-column: 1 / -1;
+  }
+}

@@ -1,0 +1,180 @@
+/* A sheet of parchment in a wooden frame. */
+.panel,
+.window-frame {
+  box-sizing: border-box;
+  border: 10px solid #694323;
+  border-image: var(--wood) 24 round;
+  color: var(--ink);
+  background: var(--parchment);
+  box-shadow:
+    0 0 0 2px var(--dark),
+    inset 0 0 0 2px var(--brown),
+    inset 0 0 36px rgb(165 120 60 / 40%),
+    0 14px 30px rgb(0 0 0 / 60%);
+}
+
+.panel {
+  padding: 12px 14px;
+  border-width: 6px;
+}
+
+.window {
+  box-sizing: border-box;
+  width: min(900px, 100vw - 64px);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+}
+
+.window.is-wide {
+  width: min(1120px, 100vw - 64px);
+}
+
+/* Only the last one is seen when one opens another. */
+.window:has(~ .window[open]) {
+  visibility: hidden;
+}
+
+.window::backdrop {
+  background: rgb(20 12 4 / 45%);
+}
+
+.window-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 120px);
+  padding: 14px 22px 18px;
+}
+
+.window-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 0 30px 12px 0;
+  border-bottom: 3px double var(--line);
+}
+
+.window-header h2 {
+  font-size: 30px;
+}
+
+.window-header p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--muted);
+}
+
+.window-picture {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.window-picture .icon {
+  width: 52px;
+  height: 52px;
+}
+
+/* A building stands out of the frame. */
+.window-picture img {
+  width: 148px;
+  height: 148px;
+  margin: -64px 0 -16px -8px;
+  filter: drop-shadow(0 6px 5px rgb(0 0 0 / 45%));
+}
+
+.window-body {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for the rings around what is chosen. */
+  margin: -4px;
+  padding: 4px;
+  outline: 0;
+  scrollbar-color: var(--brown) transparent;
+}
+
+.window-footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.window-footer > .button {
+  flex: 1 1 150px;
+}
+
+.window-close {
+  position: absolute;
+  top: -28px;
+  right: -28px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--gold);
+  border-radius: 50%;
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: 0 3px 6px rgb(0 0 0 / 50%);
+}
+
+.window-close:hover {
+  background: #a8392a;
+}
+
+.window-close:focus-visible {
+  outline-color: #fff;
+}
+
+@media (width < 700px) {
+  .window,
+  .window.is-wide {
+    width: calc(100vw - 16px);
+  }
+
+  .window-frame {
+    max-height: calc(100dvh - 72px);
+    padding: 10px 12px 12px;
+  }
+
+  .window-header {
+    gap: 10px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+  }
+
+  .window-header h2 {
+    font-size: 25px;
+  }
+
+  .window-picture .icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .window-picture img {
+    width: 104px;
+    height: 104px;
+    margin: -36px 0 -10px -6px;
+  }
+
+  .window-close {
+    top: -16px;
+    right: -8px;
+  }
+}

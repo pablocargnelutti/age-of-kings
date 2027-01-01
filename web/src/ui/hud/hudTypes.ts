@@ -1,10 +1,11 @@
-import type { ComponentType, ReactNode } from 'react';
+import type { ComponentType } from 'react';
 import type { BuildingType } from '../../api/buildingApi.ts';
 import type { CitiesSummary } from '../../api/cityApi.ts';
 import type { CityEconomy } from '../../api/economyApi.ts';
 import type { MapAssets } from '../../map/shared/mapAssets.ts';
+import type { IconName } from '../shared/Icon.tsx';
 
-/** What the popups of the HUD can see and do. When an option needs something else, it is added here. */
+/** What the windows of the game can see and do. When an option needs something else, it is added here. */
 export interface HudGame {
   world: CitiesSummary;
   assets: MapAssets;
@@ -16,17 +17,17 @@ export interface HudGame {
   startPlacing: (type: BuildingType) => void;
 }
 
-export interface HudPopupProps {
+export interface GameWindowContentProps {
   game: HudGame;
   onClose: () => void;
 }
 
-/** A button of the HUD, and the popup that it opens. */
+/** A button of the HUD, and the window that it opens. */
 export interface HudOption {
   id: string;
   label: string;
-  icon: ReactNode;
+  icon: IconName;
   /** The key that opens it, as in `KeyboardEvent.code`, and how it is written for the player. */
   key: { code: string; name: string };
-  Popup: ComponentType<HudPopupProps>;
+  Window: ComponentType<GameWindowContentProps>;
 }

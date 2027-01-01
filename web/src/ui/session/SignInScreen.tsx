@@ -42,7 +42,7 @@ export function SignInScreen({ onSignIn }: { onSignIn: (player: Player | null) =
 
   return (
     <main className="sign-in">
-      <form onSubmit={handleSubmit}>
+      <form className="panel" onSubmit={handleSubmit}>
         <h1>Age of Kings</h1>
         {isNew && (
           <label>
@@ -67,11 +67,11 @@ export function SignInScreen({ onSignIn }: { onSignIn: (player: Player | null) =
           />
           {isNew && <small>At least 8 characters.</small>}
         </label>
-        {problem && <p role="alert">{problem}</p>}
-        <button type="submit" disabled={sending}>
+        {problem && <p role="alert" className="problem">{problem}</p>}
+        <button type="submit" className="button is-main" disabled={sending}>
           {isNew ? 'Create account' : 'Sign in'}
         </button>
-        <button type="button" disabled={sending} onClick={switchForm}>
+        <button type="button" className="link" disabled={sending} onClick={switchForm}>
           {isNew ? 'I already have an account' : 'Create a new account'}
         </button>
       </form>

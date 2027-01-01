@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CityEconomy, CraftPlace } from '../../api/economyApi.ts';
 import { cancelItems, type ItemType, makeItems } from '../../api/itemApi.ts';
-import { HudPopup } from '../hud/HudPopup.tsx';
-import type { HudGame, HudPopupProps } from '../hud/hudTypes.ts';
+import type { GameWindowContentProps, HudGame } from '../hud/hudTypes.ts';
 import { describeAttributes, describeModifier } from '../modifiers/describeModifier.ts';
 import { Cost } from '../resources/Cost.tsx';
-import { formatDuration } from '../shared/formatDuration.ts';
-import { nameOf } from '../shared/names.ts';
+import { ConfirmButton } from '../shared/ConfirmButton.tsx';
+import { GameWindow } from '../shared/GameWindow.tsx';
+import { Icon } from '../shared/Icon.tsx';
+import { nameBuilding, nameOf } from '../shared/names.ts';
+import { Problem } from '../shared/Problem.tsx';
 import { useEconomyRequest } from '../shared/useEconomyRequest.ts';
 import { useNow } from '../shared/useNow.ts';
 import { CraftProgress } from './CraftProgress.tsx';
@@ -14,7 +16,7 @@ import { countAffordable, findCraftObstacle, multiplyCost } from './craftState.t
 import { getItemPictures } from './getItemPictures.ts';
 
 /** What can be made in a building of the player, and what is being made there. */
-export function CraftPopup({ game, buildingId, onClose }: HudPopupProps & { buildingId: string }) {
+export function CraftWindow({ game, buildingId, onClose }: GameWindowContentProps & { buildingId: string }) {
   const { world, assets, economy, updateEconomy } = game;
   const now = useNow(true);
   const [pictures] = useState(() => getItemPictures(world.itemTypes, assets));
@@ -23,12 +25,13 @@ export function CraftPopup({ game, buildingId, onClose }: HudPopupProps & { buil
   const place = economy?.craftPlaces.find((other) => other.buildingId === buildingId);
   if (!economy || !place) return null;
   return (
-    <HudPopup title={`Make items: ${nameOf(world.buildingTypes, place.buildingType)}`} onClose={onClose}>
-      {problem && (
-        <p role="alert" className="research-problem">
-          {problem}
-        </p>
-      )}
+    <GameWindow
+      title="Make items"
+      subtitle={nameBuilding(economy.buildings, world.buildingTypes, buildingId)}
+      picture={<Icon name="hammer" />}
+      onClose={onClose}
+    >
+      <Problem text={problem} />
       {place.current && (
         <CurrentOrder
           current={place.current}
@@ -38,7 +41,7 @@ export function CraftPopup({ game, buildingId, onClose }: HudPopupProps & { buil
           onCancel={() => void send(() => cancelItems(buildingId))}
         />
       )}
-      <ul className="item-list is-wide">
+      <ul className="picture-list is-small">
         {place.itemTypes.map((type) => (
           <CraftCard
             key={type.id}
@@ -53,7 +56,7 @@ export function CraftPopup({ game, buildingId, onClose }: HudPopupProps & { buil
           />
         ))}
       </ul>
-    </HudPopup>
+    </GameWindow>
   );
 }
 
@@ -81,7 +84,7 @@ function CraftCard({ type, place, game, economy, picture, now, isWaiting, onMake
   ];
   const owned = economy.items.find(({ item }) => item === type.id)?.amount ?? 0;
   return (
-    <li className="item-card">
+    <li className="card picture-card">
       <img src={picture} alt="" />
       <h3>{type.name}</h3>
       {type.description && <p>{type.description}</p>}
@@ -90,7 +93,7 @@ function CraftCard({ type, place, game, economy, picture, now, isWaiting, onMake
           {text}
         </p>
       ))}
-      <p>You have {owned}</p>
+      <small>You have {owned}</small>
       <div className="stepper">
         <button type="button" aria-label={`Fewer: ${type.name}`} disabled={amount <= 1} onClick={() => setWanted(amount - 1)}>
           −
@@ -100,15 +103,22 @@ function CraftCard({ type, place, game, economy, picture, now, isWaiting, onMake
           +
         </button>
       </div>
-      <Cost cost={multiplyCost(type.cost, amount)} resources={resources} economy={economy} now={now} />
-      <p>
-        {formatDuration(type.craftSeconds * amount)}
-        {type.crafters > 0 && `, ${type.crafters} ${type.crafters === 1 ? 'person' : 'people'}`}
-      </p>
+      <Cost
+        cost={multiplyCost(type.cost, amount)}
+        seconds={type.craftSeconds * amount}
+        resources={resources}
+        economy={economy}
+        now={now}
+      />
+      {type.crafters > 0 && (
+        <small>
+          Takes {type.crafters} {type.crafters === 1 ? 'person' : 'people'}
+        </small>
+      )}
       {obstacle && <p className="is-missing">{obstacle}</p>}
       <button
         type="button"
-        className="make"
+        className="button is-main"
         disabled={obstacle !== undefined || isWaiting}
         aria-label={`Make ${amount}: ${type.name}`}
         onClick={() => {
@@ -130,35 +140,25 @@ interface CurrentOrderProps {
   onCancel: () => void;
 }
 
-/** Cancelling asks for confirmation, because the item that is half made is lost. */
 function CurrentOrder({ current, name, picture, isWaiting, onCancel }: CurrentOrderProps) {
-  const [isAsking, setIsAsking] = useState(false);
   const section = useRef<HTMLElement>(null);
   // On a phone, the button that started it can be far below.
   useEffect(() => {
     section.current!.scrollIntoView({ block: 'center' });
   }, []);
   return (
-    <section ref={section} className="current-order" aria-label="Being made">
+    <section ref={section} className="card current-order" aria-label="Being made">
       <img src={picture} alt="" />
       <div>
         <CraftProgress current={current} name={name} />
-        {isAsking && <p role="alert">The one being made will be lost. The ones not started are paid back.</p>}
-        <div className="actions">
-          <button
-            type="button"
-            className={isAsking ? 'danger' : undefined}
-            disabled={isWaiting}
-            onClick={() => (isAsking ? onCancel() : setIsAsking(true))}
-          >
-            {isAsking ? 'Stop it' : 'Cancel'}
-          </button>
-          {isAsking && (
-            <button type="button" onClick={() => setIsAsking(false)}>
-              Go on
-            </button>
-          )}
-        </div>
+        <ConfirmButton
+          label="Cancel"
+          warning="The one being made will be lost. The ones not started are paid back."
+          confirm="Stop it"
+          keep="Go on"
+          disabled={isWaiting}
+          onConfirm={onCancel}
+        />
       </div>
     </section>
   );

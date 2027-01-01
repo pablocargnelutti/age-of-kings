@@ -50,3 +50,9 @@ export function findPossibleWorkers(people: Person[], buildingId: string, skill:
 export function canMove({ task }: Person): boolean {
   return !task || task.kind === 'work';
 }
+
+/** What somebody knows best, by level and then by practice. */
+export function findBestSkill({ skills }: Person, { skills: types }: SkillRules): { skill: string; level: number } {
+  const [best] = skills.toSorted((a, b) => b.level - a.level || b.minutes - a.minutes);
+  return best ?? { skill: types[0]?.id ?? '', level: 1 };
+}

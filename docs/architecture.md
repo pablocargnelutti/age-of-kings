@@ -277,10 +277,12 @@ web/
       Game.tsx       Carga el mundo
       MapView.tsx    El mapa con los menús encima
       session/       Entrar y salir
-      hud/           La barra de opciones del juego y el marco de sus popups
+      hud/           La barra de opciones del juego
+      progress/      La lista de todo lo que está en marcha
       cities/  buildings/  people/  research/  resources/  items/  modifiers/  training/
       map/           La casilla elegida
-      shared/        Lo que usan varios: tiempos, nombres y textos de error
+      shared/        Lo que usan varios: la ventana, los botones, los iconos, los tiempos y los textos de error
+      styles/        El aspecto de toda la interfaz
     map/             El mapa 3D, con three.js
       MapScene.ts    Une todo lo que se dibuja
       ground/        El suelo y el agua
@@ -296,14 +298,15 @@ web/
 | Carpeta | Qué hace | Qué no hace | Puede importar |
 |---|---|---|---|
 | `api/` | Es la única que le pide datos al server | Dibujar | Solo los tipos del server |
-| `ui/` | Textos, botones, menús y avisos | Usar three.js | `api/`, `map/` |
+| `ui/` | Textos, botones, menús y avisos | Usar three.js | `api/`, `map/`, `assets/` |
 | `map/` | Dibuja el mapa y mueve la cámara | Usar React | `api/`, `assets/` |
 
 Todo esto está **en uso**.
 
 - **Los módulos se llaman igual que en el server.** Lo de investigaciones está en `server/src/game/research/`, `web/src/api/researchApi.ts` y `web/src/ui/research/`.
 - **`ui/` y `map/` se hablan por un solo lugar.** `App.tsx` espera a que estén listos el relieve y las pinceladas; después, `MapView.tsx` crea `MapScene` y le pasa funciones para enterarse de lo que ocurre, como `onConnectionChange`. Lo nuevo que el mapa tenga que avisar a los menús va por el mismo camino.
-- **Cada opción del juego es un botón del HUD.** Para sumar una, como comercio, se escribe su popup en la carpeta de su módulo, dentro de `ui/`, y se agrega a `hudOptions.tsx`. Solo entran las que ya funcionan (**decidido**).
+- **Cada opción del juego es un botón del HUD.** Para sumar una, como comercio, se escribe su ventana en la carpeta de su módulo, dentro de `ui/`, y se agrega a `hudOptions.tsx`. Solo entran las que ya funcionan (**decidido**).
+- **El aspecto de la interfaz es de pergamino y madera** (**decidido**). [interface-style.md](interface-style.md) dice qué pieza usar para cada cosa. Toda ventana usa `ui/shared/GameWindow.tsx`, y los colores salen de `ui/styles/theme.css`.
 - **Algunas reglas se repiten en el web para responder al instante.** `placementRules.ts` pinta el edificio en verde o en rojo mientras se mueve. Si cambia la regla en `game/buildings/logic/placement.ts` o en `game/people/logic/workerLimit.ts`, se cambia ahí también. El server siempre la comprueba de nuevo.
 - **Todo pedido del juego usa `requestAsPlayer`, de `api/http.ts`.** Si la sesión terminó, avisa a `App.tsx` y vuelve la pantalla para entrar.
 - **Los pedidos que responden con la economía usan `requestEconomy`, de `api/economyApi.ts`.** Salen de a uno, en orden, para que una respuesta vieja no llegue última y muestre libre a gente que ya trabaja.

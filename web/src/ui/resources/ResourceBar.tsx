@@ -1,40 +1,91 @@
+import type { BuildingType } from '../../api/buildingApi.ts';
 import { type CityEconomy, type ResourceType, stockAt } from '../../api/economyApi.ts';
-import { nameOf } from '../shared/names.ts';
+import { canMove } from '../people/personState.ts';
+import { formatDuration } from '../shared/formatDuration.ts';
+import { Icon } from '../shared/Icon.tsx';
+import { nameBuilding, nameOf } from '../shared/names.ts';
 import { useNow } from '../shared/useNow.ts';
 import { formatRate } from './formatRate.ts';
 import { ResourceIcon } from './ResourceIcon.tsx';
 
-/** What the city of the player has. It counts what is made meanwhile without asking the server. */
-export function ResourceBar({ economy, resources }: { economy: CityEconomy; resources: ResourceType[] }) {
+export interface ResourceBarProps {
+  economy: CityEconomy;
+  resources: ResourceType[];
+  buildingTypes: BuildingType[];
+}
+
+/**
+ * What the city of the player has. It counts what is made meanwhile without asking the server. Each one is a button
+ * only to show where its number comes from with the keyboard or a finger, and not just with a mouse.
+ */
+export function ResourceBar({ economy, resources, buildingTypes }: ResourceBarProps) {
   const now = useNow(economy.stock.some(({ perMinute }) => perMinute > 0));
+  const working = economy.people.filter(({ task }) => task?.kind === 'work').length;
+  const busy = economy.people.filter((person) => !canMove(person)).length;
   return (
     <section className="resource-bar" aria-label="Resources">
-      {economy.stock.map((item) => {
-        const amount = Math.floor(stockAt(economy, item.resource, now));
-        const isFull = amount >= item.capacity;
-        const name = nameOf(resources, item.resource);
+      {economy.stock.map(({ resource, capacity, perMinute }) => {
+        const exact = stockAt(economy, resource, now);
+        const amount = Math.floor(exact);
+        const isFull = amount >= capacity;
+        const name = nameOf(resources, resource);
+        const sources = economy.workplaces.filter(({ produces, perMinute: made }) => produces === resource && made > 0);
         return (
-          <p key={item.resource} title={`${name}: ${amount} of ${item.capacity}`} className={isFull ? 'is-full' : undefined}>
-            <ResourceIcon resources={resources} id={item.resource} />
+          <button key={resource} type="button" className={`resource${isFull ? ' is-full' : ''}`}>
+            <ResourceIcon resources={resources} id={resource} />
             <span className="visually-hidden">{name}</span>
             <span>
-              <strong>{amount}</strong> / {item.capacity}
-              <small>{isFull ? 'Full' : `+${formatRate(item.perMinute)} / min`}</small>
+              <strong>{amount}</strong>
+              <span className="capacity"> / {capacity}</span>
+              <small>{isFull ? 'Full' : `+${formatRate(perMinute)} / min`}</small>
             </span>
-          </p>
+            <span className="tip panel">
+              <span className="tip-title">
+                {name}
+                <span className="gain">+{formatRate(perMinute)} per minute</span>
+              </span>
+              {sources.map(({ buildingId, workers, perMinute: made }) => (
+                <span key={buildingId} className="between">
+                  <span>
+                    {nameBuilding(economy.buildings, buildingTypes, buildingId)}, {workers} {workers === 1 ? 'worker' : 'workers'}
+                  </span>
+                  <span className="gain">+{formatRate(made)}</span>
+                </span>
+              ))}
+              {sources.length === 0 && <span>Nobody is making it now.</span>}
+              <small>
+                {isFull && 'There is no room for more.'}
+                {!isFull && perMinute > 0 && `Full in ${formatDuration(((capacity - exact) / perMinute) * 60)}.`}
+                {!isFull && perMinute === 0 && `There is room for ${capacity}.`}
+              </small>
+            </span>
+          </button>
         );
       })}
-      <p title={`${economy.freePeople} of ${economy.people.length} people are free`}>
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="#e9b48c">
-          <circle cx="12" cy="7" r="4.5" />
-          <path d="M3.5 21.5c0-5 3.5-8.5 8.5-8.5s8.5 3.5 8.5 8.5z" />
-        </svg>
+      <button type="button" className="resource">
+        <Icon name="people" />
         <span className="visually-hidden">People</span>
         <span>
-          <strong>{economy.freePeople}</strong> / {economy.people.length}
+          <strong>{economy.freePeople}</strong>
+          <span className="capacity"> / {economy.people.length}</span>
           <small>Free</small>
         </span>
-      </p>
+        <span className="tip panel">
+          <span className="tip-title">People</span>
+          <span className="between">
+            <span>Free</span>
+            <span>{economy.freePeople}</span>
+          </span>
+          <span className="between">
+            <span>Working</span>
+            <span>{working}</span>
+          </span>
+          <span className="between">
+            <span>Studying, learning or making items</span>
+            <span>{busy}</span>
+          </span>
+        </span>
+      </button>
     </section>
   );
 }
