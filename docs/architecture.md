@@ -306,6 +306,7 @@ Todo esto está **en uso**.
 - **Cada opción del juego es un botón del HUD.** Para sumar una, como comercio, se escribe su popup en la carpeta de su módulo, dentro de `ui/`, y se agrega a `hudOptions.tsx`. Solo entran las que ya funcionan (**decidido**).
 - **Algunas reglas se repiten en el web para responder al instante.** `placementRules.ts` pinta el edificio en verde o en rojo mientras se mueve. Si cambia la regla en `game/buildings/logic/placement.ts` o en `game/people/logic/workerLimit.ts`, se cambia ahí también. El server siempre la comprueba de nuevo.
 - **Todo pedido del juego usa `requestAsPlayer`, de `api/http.ts`.** Si la sesión terminó, avisa a `App.tsx` y vuelve la pantalla para entrar.
+- **Los pedidos que responden con la economía usan `requestEconomy`, de `api/economyApi.ts`.** Salen de a uno, en orden, para que una respuesta vieja no llegue última y muestre libre a gente que ya trabaja.
 - **El server dice qué salió mal con un código, como `nameTaken`, y `ui/` pone el texto.** Los del juego están en `ui/shared/problemTexts.ts`.
 - **Los tipos de los datos se escriben una vez, en el server.** `api/` los importa y los reparte al resto del web. Si el server cambia un dato, `npm run typecheck` señala qué se rompió en el web. Del server se importan solo tipos, nunca código que se ejecute.
 - **El aspecto es estilizado** (**decidido**): formas grandes y algo exageradas, colores vivos y texturas que parecen pintadas, sin ser infantil. Las texturas y los modelos del mapa se hacen por código en `map/`; no se usan fotos.

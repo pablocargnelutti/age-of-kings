@@ -44,8 +44,21 @@ export interface CityEconomy extends Omit<EconomyAnswer, ChangedParts> {
 }
 
 /** The people and resources of the player. */
-export async function fetchEconomy(signal: AbortSignal): Promise<CityEconomy> {
-  return readEconomy(await requestAsPlayer<EconomyAnswer>('/api/cities/mine/economy', { signal }));
+export function fetchEconomy(signal: AbortSignal): Promise<CityEconomy> {
+  return requestEconomy('/api/cities/mine/economy', { signal });
+}
+
+let lastRequest: Promise<unknown> = Promise.resolve();
+
+/**
+ * For every request that answers with the economy. They go one by one, in the order that they were made: if two went
+ * together, the older answer could arrive last, and the player would see people as free who are already working.
+ */
+export function requestEconomy(url: string, options?: RequestInit): Promise<CityEconomy> {
+  const request = lastRequest.then(async () => readEconomy(await requestAsPlayer<EconomyAnswer>(url, options)));
+  // One that fails does not stop the ones after it.
+  lastRequest = request.catch(() => undefined);
+  return request;
 }
 
 /** How much of a resource there is at a moment, in milliseconds of `Date.now()`. */
@@ -59,7 +72,7 @@ export function stockAt({ stock, countedAt }: CityEconomy, resource: string, now
 }
 
 /** Changes the seconds left for the moments when things end. */
-export function readEconomy(answer: EconomyAnswer): CityEconomy {
+function readEconomy(answer: EconomyAnswer): CityEconomy {
   const { secondsToNextChange, studyPlaces, craftPlaces, people, buildings, ...economy } = answer;
   const countedAt = Date.now();
   const momentIn = (seconds: number) => countedAt + seconds * 1000;

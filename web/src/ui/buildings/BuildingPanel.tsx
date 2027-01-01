@@ -35,7 +35,7 @@ export interface BuildingPanelProps extends PlacedBuilding {
 export function BuildingPanel(props: BuildingPanelProps) {
   const { building, city, world, canDemolish, economy } = props;
   const { onEconomyChange, onOpenResearch, onOpenCrafting, onOpenTraining, onDemolished, onClose } = props;
-  const { buildingTypes, resources, researchTypes, itemTypes } = world;
+  const { buildingTypes, researchTypes, itemTypes } = world;
   const secondsLeft = useSecondsUntil(building.finishesAt);
   const type = buildingTypes.find(({ id }) => id === building.type);
   const workplace = economy?.workplaces.find(({ buildingId }) => buildingId === building.id);
@@ -71,8 +71,9 @@ export function BuildingPanel(props: BuildingPanelProps) {
       {economy && workplace && (
         <WorkerControls
           workplace={workplace}
+          skill={type?.work?.skill}
           economy={economy}
-          resources={resources}
+          world={world}
           onEconomyChange={onEconomyChange}
         />
       )}

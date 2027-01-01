@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { CityEconomy, FinishedBuilding, Person } from '../src/api/economyApi.ts';
 import type { SkillRules } from '../src/api/peopleApi.ts';
 import type { TrainingType } from '../src/api/trainingApi.ts';
-import { findSkillProgress } from '../src/ui/people/personState.ts';
+import { findPossibleWorkers, findSkillProgress, findWorkers } from '../src/ui/people/personState.ts';
 import { nameBuilding } from '../src/ui/shared/names.ts';
 import { findCandidates, findTrainees, findTrainingObstacle } from '../src/ui/training/trainingState.ts';
 
@@ -72,6 +72,14 @@ test('those who can learn are free or working, and do not know it yet', () => {
   assert.deepEqual(findCandidates(lesson, economy.people).map(({ name }) => name), ['Free', 'Working']);
   assert.deepEqual(findTrainees(economy.people, '1').map(({ name }) => name), ['Learning']);
   assert.deepEqual(findTrainees(economy.people, '2'), []);
+});
+
+test('whoever is free or works in another building can be chosen, the best free ones first', () => {
+  const namesAt = (buildingId: string) => findPossibleWorkers(economy.people, buildingId, 'farming').map(({ name }) => name);
+  assert.deepEqual(namesAt('2'), ['Good', 'Free', 'Working']);
+  // Who already works there is not offered again.
+  assert.deepEqual(namesAt('1'), ['Good', 'Free']);
+  assert.deepEqual(findWorkers(economy.people, '1').map(({ name }) => name), ['Working']);
 });
 
 test('says why nobody can begin a training', () => {

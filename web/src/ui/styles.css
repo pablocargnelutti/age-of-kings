@@ -160,6 +160,39 @@ body {
   background: rgb(255 255 255 / 8%);
 }
 
+.selection-panel .workers .trainees {
+  margin-top: 8px;
+  font-size: 0.9rem;
+}
+
+.workers .trainees small {
+  display: block;
+  color: #c9d6e2;
+}
+
+.workers .trainees .leaves {
+  color: #f2c14e;
+}
+
+.workers .trainees button {
+  height: 44px;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: rgb(255 255 255 / 14%);
+  font-size: 1.3rem;
+}
+
+.workers .trainees .add {
+  color: #1d2a36;
+  background: #f2c14e;
+}
+
+.workers .trainees button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .stepper {
   display: flex;
   align-items: center;
@@ -922,6 +955,9 @@ select:disabled {
   .selection-panel {
     top: 124px;
     bottom: auto;
+    /* A long list of people can reach the minimap, and its buttons have to stay on top. */
+    z-index: 1;
+    background: rgb(20 30 40 / 92%);
   }
 }
 
