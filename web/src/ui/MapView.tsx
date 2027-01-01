@@ -137,11 +137,7 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
         <BuildingPanel
           key={selection.building.building.id}
           {...selection.building}
-          buildingTypes={(economy ?? world).buildingTypes}
-          resources={world.resources}
-          researchTypes={world.researchTypes}
-          itemTypes={world.itemTypes}
-          trainingTypes={world.trainingTypes}
+          world={world}
           canDemolish={
             selection.building.city.playerId === playerId && selection.building.building.type !== world.firstBuilding
           }

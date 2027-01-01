@@ -3,6 +3,7 @@ import type { CityEconomy, FinishedBuilding } from '../../api/economyApi.ts';
 import { cancelTraining, startTraining, type TrainingType } from '../../api/trainingApi.ts';
 import { HudPopup } from '../hud/HudPopup.tsx';
 import type { HudGame, HudPopupProps } from '../hud/hudTypes.ts';
+import { describePerformance } from '../modifiers/describeModifier.ts';
 import { PersonPicture } from '../people/PersonPicture.tsx';
 import { Cost } from '../resources/Cost.tsx';
 import { formatDuration } from '../shared/formatDuration.ts';
@@ -28,21 +29,19 @@ export function TrainingPopup({ game, buildingId, onClose }: HudPopupProps & { b
         </p>
       )}
       <ul className="research-list">
-        {world.trainingTypes
-          .filter(({ taughtAt }) => taughtAt === building.buildingType)
-          .map((type) => (
-            <TrainingCard
-              key={type.id}
-              type={type}
-              building={building}
-              game={game}
-              economy={economy}
-              now={now}
-              isWaiting={isWaiting}
-              onStart={(personId) => void send(() => startTraining(buildingId, type.id, personId))}
-              onCancel={(personId) => void send(() => cancelTraining(personId))}
-            />
-          ))}
+        {building.trainingTypes.map((type) => (
+          <TrainingCard
+            key={type.id}
+            type={type}
+            building={building}
+            game={game}
+            economy={economy}
+            now={now}
+            isWaiting={isWaiting}
+            onStart={(personId) => void send(() => startTraining(buildingId, type.id, personId))}
+            onCancel={(personId) => void send(() => cancelTraining(personId))}
+          />
+        ))}
       </ul>
     </HudPopup>
   );
@@ -69,12 +68,14 @@ function TrainingCard({ type, building, game, economy, now, isWaiting, onStart, 
   const obstacle = findTrainingObstacle(type, building, economy, researchTypes, now);
   const from = skillRules.levels[type.fromLevel - 1]!;
   const to = skillRules.levels[type.toLevel - 1]!;
+  const gain = describePerformance(to.modifiers);
   return (
     <li className={`research-card${building.level < type.buildingLevel ? ' is-locked' : ''}`}>
       <h3>{type.name}</h3>
       {type.description && <p>{type.description}</p>}
       <p>
-        {nameOf(skillRules.skills, type.skill)}: from {from.name} to {to.name} (+{to.percent} %)
+        {nameOf(skillRules.skills, type.skill)}: from {from.name} to {to.name}
+        {gain && ` (${gain})`}
       </p>
       <Cost cost={type.cost} resources={resources} economy={economy} now={now} />
       <p>

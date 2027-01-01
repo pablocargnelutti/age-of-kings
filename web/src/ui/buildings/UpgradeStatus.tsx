@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { type BuildingType, cancelUpgrade, type Upgrade, upgradeBuilding } from '../../api/buildingApi.ts';
-import { type CityEconomy, type FinishedBuilding, type ResourceType, stockAt } from '../../api/economyApi.ts';
+import { type BuildingLevel, type BuildingType, cancelUpgrade, upgradeBuilding } from '../../api/buildingApi.ts';
+import type { CitiesSummary } from '../../api/cityApi.ts';
+import { type CityEconomy, type FinishedBuilding, stockAt } from '../../api/economyApi.ts';
+import { describeModifier } from '../modifiers/describeModifier.ts';
 import { Cost } from '../resources/Cost.tsx';
 import { formatDuration } from '../shared/formatDuration.ts';
 import { nameOf } from '../shared/names.ts';
@@ -10,25 +12,22 @@ import { useNow } from '../shared/useNow.ts';
 
 export interface UpgradeStatusProps {
   building: FinishedBuilding;
-  /** With the effects of the research of the player. */
   type: BuildingType;
   economy: CityEconomy;
-  resources: ResourceType[];
-  researchTypes: { id: string; name: string }[];
+  world: CitiesSummary;
   onEconomyChange: (economy: CityEconomy) => void;
 }
 
 /** The level of a building of the player, and the way to give it the next one. Nothing if it can only have one. */
 export function UpgradeStatus(props: UpgradeStatusProps) {
-  const { building, type, economy, resources, researchTypes, onEconomyChange } = props;
-  const { buildingId, level, upgrade } = building;
+  const { building, type, economy, world, onEconomyChange } = props;
+  const { buildingId, level, upgrade, nextLevel: next } = building;
   const now = useNow(true);
   const [isAsking, setIsAsking] = useState(false);
   const { send, isWaiting, problem } = useEconomyRequest(onEconomyChange);
-  if (type.upgrades.length === 0) return null;
+  if (type.levels.length === 1) return null;
 
-  const next = type.upgrades[level - 1];
-  const obstacle = next && findUpgradeObstacle(next, economy, researchTypes, now);
+  const obstacle = next && findUpgradeObstacle(next, economy, world.researchTypes, now);
   const secondsLeft = upgrade ? Math.max(0, (upgrade.finishesAt - now) / 1000) : 0;
   const run = (request: () => Promise<CityEconomy>) => {
     setIsAsking(false);
@@ -38,7 +37,7 @@ export function UpgradeStatus(props: UpgradeStatusProps) {
     <div className="upgrade">
       <p>
         <strong>
-          Level {level} of {type.upgrades.length + 1}
+          Level {level} of {type.levels.length}
         </strong>
       </p>
       {upgrade && (
@@ -51,8 +50,14 @@ export function UpgradeStatus(props: UpgradeStatusProps) {
       )}
       {!upgrade && next && isAsking && (
         <>
+          <p>Level {level + 1}:</p>
+          <ul className="gains">
+            {describeGains(next, world).map((gain) => (
+              <li key={gain}>{gain}</li>
+            ))}
+          </ul>
           <p>{formatDuration(next.buildSeconds)}</p>
-          <Cost cost={next.cost} resources={resources} economy={economy} now={now} />
+          <Cost cost={next.cost} resources={world.resources} economy={economy} now={now} />
           {obstacle && <p className="is-missing">{obstacle}</p>}
         </>
       )}
@@ -91,9 +96,19 @@ export function UpgradeStatus(props: UpgradeStatusProps) {
   );
 }
 
+/** What a level improves and allows. */
+function describeGains({ modifiers, unlocks }: BuildingLevel, world: CitiesSummary): string[] {
+  const allowed = [
+    ...unlocks.items.map((id) => nameOf(world.itemTypes, id)),
+    ...unlocks.research.map((id) => nameOf(world.researchTypes, id)),
+    ...unlocks.training.map((id) => nameOf(world.trainingTypes, id)),
+  ];
+  return [...modifiers.map((modifier) => describeModifier(modifier, world)), ...allowed.map((name) => `Allows: ${name}`)];
+}
+
 /** Why a building cannot be upgraded now, or `undefined` if it can. The server checks it again. */
 function findUpgradeObstacle(
-  { requires, cost }: Upgrade,
+  { requires, cost }: BuildingLevel,
   economy: CityEconomy,
   researchTypes: { id: string; name: string }[],
   now: number,

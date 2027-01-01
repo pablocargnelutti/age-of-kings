@@ -17,12 +17,21 @@ export function findPeopleAt(people: Person[], buildingId: string, kind: TaskKin
 }
 
 /** The finished buildings of a city where people can work. */
-export function describeWorkplaces({ buildings, effects }: CityState, now: Date): Workplace[] {
+export function describeWorkplaces({ buildings, modifiers }: CityState, now: Date): Workplace[] {
   return buildings.flatMap(({ id, type, workers, workerLimit, finishedAt }) => {
-    const { work } = improveBuilding(type, effects, now);
+    const { work } = improveBuilding(type, modifiers, now, id);
     if (!work || finishedAt > now) return [];
     const perMinute = measureProduction(work, workers);
-    return [{ buildingId: id, produces: work.produces, workers: workers.length, maxWorkers: workerLimit, perMinute }];
+    return [
+      {
+        buildingId: id,
+        produces: work.produces,
+        workers: workers.length,
+        maxWorkers: workerLimit,
+        typeMaxWorkers: work.maxWorkers,
+        perMinute,
+      },
+    ];
   });
 }
 

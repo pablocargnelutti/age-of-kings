@@ -6,7 +6,6 @@
     "fromLevel": 1,
     "toLevel": 2,
     "taughtAt": "farm",
-    "buildingLevel": 1,
     "cost": { "food": 20 },
     "trainingSeconds": 300,
     "places": 4
@@ -18,7 +17,6 @@
     "fromLevel": 2,
     "toLevel": 3,
     "taughtAt": "farm",
-    "buildingLevel": 2,
     "cost": { "food": 60 },
     "trainingSeconds": 900,
     "places": 3
@@ -30,7 +28,6 @@
     "fromLevel": 3,
     "toLevel": 4,
     "taughtAt": "farm",
-    "buildingLevel": 3,
     "cost": { "food": 120 },
     "trainingSeconds": 1800,
     "places": 2
@@ -42,7 +39,6 @@
     "fromLevel": 1,
     "toLevel": 2,
     "taughtAt": "lumberCamp",
-    "buildingLevel": 1,
     "cost": { "food": 20 },
     "trainingSeconds": 300,
     "places": 4
@@ -54,7 +50,6 @@
     "fromLevel": 2,
     "toLevel": 3,
     "taughtAt": "lumberCamp",
-    "buildingLevel": 2,
     "cost": { "food": 60 },
     "trainingSeconds": 900,
     "places": 3
@@ -66,7 +61,6 @@
     "fromLevel": 3,
     "toLevel": 4,
     "taughtAt": "lumberCamp",
-    "buildingLevel": 3,
     "cost": { "food": 120 },
     "trainingSeconds": 1800,
     "places": 2
@@ -78,7 +72,6 @@
     "fromLevel": 1,
     "toLevel": 2,
     "taughtAt": "workshop",
-    "buildingLevel": 1,
     "cost": { "food": 20 },
     "trainingSeconds": 300,
     "places": 4
@@ -90,7 +83,6 @@
     "fromLevel": 2,
     "toLevel": 3,
     "taughtAt": "workshop",
-    "buildingLevel": 2,
     "cost": { "food": 60 },
     "trainingSeconds": 900,
     "places": 3
@@ -102,7 +94,6 @@
     "fromLevel": 3,
     "toLevel": 4,
     "taughtAt": "workshop",
-    "buildingLevel": 3,
     "cost": { "food": 120 },
     "trainingSeconds": 1800,
     "places": 2
@@ -114,7 +105,6 @@
     "fromLevel": 1,
     "toLevel": 2,
     "taughtAt": "school",
-    "buildingLevel": 1,
     "cost": { "food": 20 },
     "trainingSeconds": 300,
     "places": 4
@@ -126,7 +116,6 @@
     "fromLevel": 2,
     "toLevel": 3,
     "taughtAt": "school",
-    "buildingLevel": 2,
     "cost": { "food": 60 },
     "trainingSeconds": 900,
     "places": 3
@@ -138,7 +127,6 @@
     "fromLevel": 3,
     "toLevel": 4,
     "taughtAt": "school",
-    "buildingLevel": 3,
     "cost": { "food": 120 },
     "trainingSeconds": 1800,
     "places": 2

@@ -10,15 +10,13 @@ export interface WorkerControlsProps {
   workplace: Workplace;
   economy: CityEconomy;
   resources: ResourceType[];
-  /** What the type of building admits. The place can admit fewer. */
-  typeMaxWorkers: number;
   onEconomyChange: (economy: CityEconomy) => void;
 }
 
 /** Puts people to work in a building of the player, or takes them out. */
 export function WorkerControls(props: WorkerControlsProps) {
-  const { workplace, economy, resources, typeMaxWorkers, onEconomyChange } = props;
-  const { buildingId, produces, maxWorkers, perMinute } = workplace;
+  const { workplace, economy, resources, onEconomyChange } = props;
+  const { buildingId, produces, maxWorkers, typeMaxWorkers, perMinute } = workplace;
   /** What the player asked for, until the server answers. */
   const [wanted, setWanted] = useState<number>();
   const nextWanted = useRef<number>(undefined);

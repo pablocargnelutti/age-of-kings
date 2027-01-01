@@ -14,8 +14,8 @@ export function checkBuildings(map: GameMap, buildingTypes: BuildingType[], reso
 
   const stockIds = resources.map(({ id }) => id);
   const mapIds = summary.resources.map(({ id }) => id);
-  for (const { id, cost, storage, work, upgrades } of buildingTypes) {
-    const costs = [cost, ...upgrades.map((upgrade) => upgrade.cost)].flatMap((amounts) => Object.keys(amounts));
+  for (const { id, storage, work, levels } of buildingTypes) {
+    const costs = levels.flatMap(({ cost }) => Object.keys(cost));
     const used = [...costs, ...Object.keys(storage), ...(work ? [work.produces] : [])];
     const unknown = used.find((resource) => !stockIds.includes(resource));
     if (unknown) {

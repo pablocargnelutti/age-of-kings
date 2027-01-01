@@ -8,6 +8,8 @@ export type ResearchState =
   /** Ids of the research that has to be finished before. */
   | { kind: 'missingResearch'; missing: string[] }
   | { kind: 'missingBuilding' }
+  /** `level` is the one that the building needs. */
+  | { kind: 'lowBuilding'; level: number }
   | { kind: 'busyBuilding' }
   | { kind: 'missingResources' }
   | { kind: 'missingPeople' }
@@ -36,11 +38,16 @@ export function findResearchState(
     (place) => place.buildingType === type.studiedAt && (buildingId === undefined || place.buildingId === buildingId),
   );
   if (places.length === 0) return { kind: 'missingBuilding' };
-  const place = places.find(({ current }) => !current);
+  const levelOf = (id: string) => economy.buildings.find((building) => building.buildingId === id)?.level ?? 1;
+  const ready = places.filter((place) => levelOf(place.buildingId) >= type.buildingLevel);
+  if (ready.length === 0) return { kind: 'lowBuilding', level: type.buildingLevel };
+  const place = ready.find(({ current }) => !current);
   if (!place) return { kind: 'busyBuilding' };
 
   const isMissing = ([resource, price]: [string, number]) => stockAt(economy, resource, now) < price;
-  if (Object.entries(type.cost).some(isMissing)) return { kind: 'missingResources' };
+  // The building can make it cheaper.
+  const { cost } = place.researchTypes.find(({ id }) => id === type.id) ?? type;
+  if (Object.entries(cost).some(isMissing)) return { kind: 'missingResources' };
   if (economy.freePeople < type.researchers) return { kind: 'missingPeople' };
   return { kind: 'ready', place };
 }

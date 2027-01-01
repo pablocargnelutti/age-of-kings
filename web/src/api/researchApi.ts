@@ -2,7 +2,7 @@ import type { CityEconomy as EconomyAnswer } from '../../../server/src/game/citi
 import { type CityEconomy, readEconomy } from './economyApi.ts';
 import { requestAsPlayer } from './http.ts';
 
-export type { ResearchEffect, ResearchType } from '../../../server/src/game/research/types/researchTypes.ts';
+export type { ResearchType } from '../../../server/src/game/research/types/researchTypes.ts';
 
 /** Starts to study something in a building of the player. */
 export async function startResearch(buildingId: string, research: string): Promise<CityEconomy> {

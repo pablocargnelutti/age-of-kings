@@ -1,3 +1,4 @@
+import { readModifiers } from '../../modifiers/files/modifierFiles.ts';
 import { GameFileError } from '../../shared/GameFileError.ts';
 import { asList, asObject, assertUniqueIds, asString, asWholeNumber, readJson } from '../../shared/jsonFile.ts';
 import type { SkillLevel, SkillRules, SkillType } from '../types/peopleTypes.ts';
@@ -21,7 +22,7 @@ export async function readSkillRules(file: string): Promise<SkillRules> {
     return {
       name: asString(entry.name, `${label}, "name",`),
       minutes: asWholeNumber(entry.minutes, `${label}, "minutes",`),
-      percent: asWholeNumber(entry.percent, `${label}, "percent",`),
+      modifiers: readModifiers(entry.modifiers ?? [], `${label}, "modifiers"`),
     };
   });
   if (levels[0]!.minutes !== 0) throw new GameFileError(`${file}: "minutes" of the first level must be 0`);

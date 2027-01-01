@@ -6,8 +6,8 @@
     "buildable": false,
     "size": { "x": 4, "y": 4 },
     "terrains": ["valley", "snow"],
-    "buildSeconds": 0,
-    "storage": { "food": 200, "wood": 200 }
+    "storage": { "food": 200, "wood": 200 },
+    "levels": [{ "buildSeconds": 0 }]
   },
   {
     "id": "house",
@@ -16,8 +16,7 @@
     "buildable": true,
     "size": { "x": 2, "y": 2 },
     "terrains": ["valley", "snow"],
-    "buildSeconds": 60,
-    "cost": { "wood": 30 }
+    "levels": [{ "cost": { "wood": 30 }, "buildSeconds": 60 }]
   },
   {
     "id": "workshop",
@@ -26,8 +25,7 @@
     "buildable": true,
     "size": { "x": 3, "y": 3 },
     "terrains": ["valley", "snow"],
-    "buildSeconds": 180,
-    "cost": { "wood": 60 }
+    "levels": [{ "cost": { "wood": 60 }, "buildSeconds": 180 }]
   },
   {
     "id": "farm",
@@ -36,7 +34,6 @@
     "buildable": true,
     "size": { "x": 4, "y": 4 },
     "terrains": ["valley", "snow"],
-    "buildSeconds": 120,
     "storage": { "food": 200 },
     "work": {
       "produces": "food",
@@ -45,8 +42,9 @@
       "perMinuteWithOneWorker": 3,
       "workerExponent": 0.85
     },
-    "upgrades": [
-      { "buildSeconds": 120, "cost": { "wood": 40 } },
+    "levels": [
+      { "buildSeconds": 120 },
+      { "cost": { "wood": 40 }, "buildSeconds": 120, "unlocks": { "training": ["masterclass"] } },
       { "requires": ["tools"], "buildSeconds": 60 }
     ]
   },
@@ -57,7 +55,6 @@
     "buildable": true,
     "size": { "x": 3, "y": 3 },
     "terrains": ["valley", "snow"],
-    "buildSeconds": 120,
     "maxDistanceFromCenter": 40,
     "storage": { "wood": 300 },
     "work": {
@@ -66,7 +63,8 @@
       "perMinuteWithOneWorker": 3,
       "workerExponent": 0.85,
       "gathers": { "mapResource": "wood", "reach": 5 }
-    }
+    },
+    "levels": [{ "buildSeconds": 120 }]
   },
   {
     "id": "watchtower",
@@ -75,8 +73,7 @@
     "buildable": true,
     "size": { "x": 2, "y": 2 },
     "terrains": ["valley", "snow"],
-    "buildSeconds": 300,
-    "cost": { "wood": 80 }
+    "levels": [{ "cost": { "wood": 80 }, "buildSeconds": 300 }]
   },
   {
     "id": "library",
@@ -85,7 +82,6 @@
     "buildable": true,
     "size": { "x": 3, "y": 3 },
     "terrains": ["valley", "snow"],
-    "buildSeconds": 100,
-    "requires": ["tools"]
+    "levels": [{ "requires": ["tools"], "buildSeconds": 100 }]
   }
 ]

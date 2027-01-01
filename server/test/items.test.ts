@@ -179,7 +179,19 @@ test('each player has their own items', async () => {
 });
 
 test('rejects rules that name something unknown', () => {
-  const item: ItemType = { id: 'a', name: 'A', madeAt: 'forge', requires: [], cost: {}, craftSeconds: 1, crafters: 0 };
+  const item: ItemType = {
+    id: 'a',
+    name: 'A',
+    madeAt: 'forge',
+    requires: [],
+    cost: {},
+    craftSeconds: 1,
+    crafters: 0,
+    tags: [],
+    attributes: {},
+    modifiers: [],
+    buildingLevel: 1,
+  };
   const check = (changes: Partial<ItemType>) => () =>
     checkItems([{ ...item, ...changes }], [{ id: 'forge' } as BuildingType], [], []);
   check({})();

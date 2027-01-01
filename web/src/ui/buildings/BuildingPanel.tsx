@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { type BuildingType, demolish } from '../../api/buildingApi.ts';
-import type { CityEconomy, ResourceType } from '../../api/economyApi.ts';
+import { demolish } from '../../api/buildingApi.ts';
+import type { CitiesSummary } from '../../api/cityApi.ts';
+import type { CityEconomy } from '../../api/economyApi.ts';
 import { getGameProblem } from '../../api/gameProblems.ts';
-import type { ItemType } from '../../api/itemApi.ts';
-import type { ResearchType } from '../../api/researchApi.ts';
-import type { TrainingType } from '../../api/trainingApi.ts';
 import type { PlacedBuilding } from '../../map/buildings/CityModels.ts';
 import { CraftStatus } from '../items/CraftStatus.tsx';
+import { describeAttributes } from '../modifiers/describeModifier.ts';
 import { WorkerControls } from '../people/WorkerControls.tsx';
 import { StudyStatus } from '../research/StudyStatus.tsx';
 import { formatDuration } from '../shared/formatDuration.ts';
@@ -16,11 +15,7 @@ import { TrainingStatus } from '../training/TrainingStatus.tsx';
 import { UpgradeStatus } from './UpgradeStatus.tsx';
 
 export interface BuildingPanelProps extends PlacedBuilding {
-  buildingTypes: BuildingType[];
-  resources: ResourceType[];
-  researchTypes: ResearchType[];
-  itemTypes: ItemType[];
-  trainingTypes: TrainingType[];
+  world: CitiesSummary;
   /** Whether the player owns it and it can be demolished. */
   canDemolish: boolean;
   /** The one of the player who is looking, who may not own this building. */
@@ -38,8 +33,9 @@ export interface BuildingPanelProps extends PlacedBuilding {
 
 /** What the player can see about the selected building. */
 export function BuildingPanel(props: BuildingPanelProps) {
-  const { building, city, buildingTypes, resources, researchTypes, itemTypes, trainingTypes, canDemolish, economy } = props;
+  const { building, city, world, canDemolish, economy } = props;
   const { onEconomyChange, onOpenResearch, onOpenCrafting, onOpenTraining, onDemolished, onClose } = props;
+  const { buildingTypes, resources, researchTypes, itemTypes } = world;
   const secondsLeft = useSecondsUntil(building.finishesAt);
   const type = buildingTypes.find(({ id }) => id === building.type);
   const workplace = economy?.workplaces.find(({ buildingId }) => buildingId === building.id);
@@ -67,23 +63,22 @@ export function BuildingPanel(props: BuildingPanelProps) {
           building={finished}
           type={type}
           economy={economy}
-          resources={resources}
-          researchTypes={researchTypes}
+          world={world}
           onEconomyChange={onEconomyChange}
         />
       )}
-      {economy && workplace && type?.work && (
+      {finished && describeAttributes(finished.attributes, world).map((text) => <p key={text}>{text}</p>)}
+      {economy && workplace && (
         <WorkerControls
           workplace={workplace}
           economy={economy}
           resources={resources}
-          typeMaxWorkers={type.work.maxWorkers}
           onEconomyChange={onEconomyChange}
         />
       )}
       {studyPlace && <StudyStatus place={studyPlace} researchTypes={researchTypes} onOpen={onOpenResearch} />}
       {craftPlace && <CraftStatus place={craftPlace} itemTypes={itemTypes} onOpen={onOpenCrafting} />}
-      {economy && finished && trainingTypes.some(({ taughtAt }) => taughtAt === building.type) && (
+      {economy && finished && finished.trainingTypes.length > 0 && (
         <TrainingStatus buildingId={building.id} people={economy.people} onOpen={onOpenTraining} />
       )}
       <p>City of {city.playerName}</p>

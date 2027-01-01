@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { createHttpServer } from '../src/connections/http/httpServer.ts';
 import type { PrismaClient } from '../src/database/database.ts';
-import { improveBuilding } from '../src/game/buildings/logic/improveBuilding.ts';
 import type { Building, BuildingRequest, BuildingType } from '../src/game/buildings/types/buildingTypes.ts';
 import type { CityEconomy } from '../src/game/cities/types/cityTypes.ts';
 import type { Game } from '../src/game/Game.ts';
@@ -10,7 +9,7 @@ import type { GameProblem } from '../src/game/GameError.ts';
 import { GameMap } from '../src/game/map/GameMap.ts';
 import { createPlayer } from '../src/game/players/players.ts';
 import type { Player } from '../src/game/players/types/playerTypes.ts';
-import type { ResearchEffect, ResearchType } from '../src/game/research/types/researchTypes.ts';
+import type { ResearchType } from '../src/game/research/types/researchTypes.ts';
 import { checkResearch } from '../src/game/rules/logic/checkResearch.ts';
 import { loadGame } from './loadGame.ts';
 import { clearDatabase, openTestDatabase } from './testDatabase.ts';
@@ -165,46 +164,11 @@ test('storage and construction improve too', async () => {
   const farm = await build(FARM, 2);
   assert.equal(farm.buildSeconds, 60);
   const house = (await look(3)).buildingTypes.find(({ id }) => id === 'house');
-  assert.equal(house!.buildSeconds, 30);
+  assert.equal(house!.levels[0]!.buildSeconds, 30);
 
   await study('barns', 3, farm.id);
   assert.deepEqual((await look(3)).stock.map(({ capacity }) => capacity), [400, 200]);
   assert.deepEqual((await look(4)).stock.map(({ capacity }) => capacity), [500, 250]);
-});
-
-test('an effect can be only for a building, or for a resource', () => {
-  const farm: BuildingType = {
-    id: 'farm',
-    name: 'Farm',
-    model: 'farm',
-    buildable: true,
-    size: { x: 4, y: 4 },
-    terrains: ['valley'],
-    buildSeconds: 100,
-    requires: [],
-    upgrades: [],
-    cost: { wood: 50, stone: 50 },
-    storage: { food: 200, wood: 100 },
-    work: { produces: 'food', maxWorkers: 8, perMinuteWithOneWorker: 3, workerExponent: 1 },
-  };
-  const improve = (...effects: ResearchEffect[]) =>
-    improveBuilding(farm, effects.map((effect) => ({ effect, since: START })), START);
-
-  assert.equal(improve({ type: 'buildTime', building: 'farm', percent: -5 }).buildSeconds, 95);
-  assert.deepEqual(improve({ type: 'buildTime', building: 'house', percent: -5 }), farm);
-  // They add up, and nothing goes below zero.
-  assert.equal(improve({ type: 'buildTime', percent: -5 }, { type: 'buildTime', building: 'farm', percent: -20 }).buildSeconds, 75);
-  assert.equal(improve({ type: 'buildTime', percent: -80 }, { type: 'buildTime', percent: -80 }).buildSeconds, 0);
-
-  assert.deepEqual(improve({ type: 'cost', percent: -10 }).cost, { wood: 45, stone: 45 });
-  assert.deepEqual(improve({ type: 'cost', resource: 'wood', percent: -10 }).cost, { wood: 45, stone: 50 });
-  assert.deepEqual(improve({ type: 'storage', resource: 'food', percent: 10 }).storage, { food: 220, wood: 100 });
-  assert.equal(improve({ type: 'maxWorkers', building: 'farm', amount: 2 }).work!.maxWorkers, 10);
-  assert.equal(improve({ type: 'production', resource: 'food', percent: 50 }).work!.perMinuteWithOneWorker, 4.5);
-  assert.equal(improve({ type: 'production', resource: 'wood', percent: 50 }).work!.perMinuteWithOneWorker, 3);
-
-  const later = [{ effect: { type: 'buildTime', percent: -5 } as const, since: minute(1) }];
-  assert.equal(improveBuilding(farm, later, START).buildSeconds, 100);
 });
 
 test('research lowers the cost of a building, and makes room for more people', async () => {
@@ -253,18 +217,23 @@ test('each player has their own research and buildings', async () => {
 });
 
 test('rejects rules that name something unknown, or that need each other', () => {
-  const place = (id: string, requires: string[] = []): BuildingType => ({
+  const place = (id: string, requires: string[] = [], needsLater: string[] = []): BuildingType => ({
     id,
     name: id,
     model: 'house',
     buildable: true,
-    upgrades: [],
     size: { x: 1, y: 1 },
     terrains: ['valley'],
-    buildSeconds: 0,
-    requires,
-    cost: {},
+    tags: [],
+    levels: [requires, needsLater].map((needs) => ({
+      requires: needs,
+      cost: {},
+      buildSeconds: 0,
+      modifiers: [],
+      unlocks: { items: [], research: [], training: [] },
+    })),
     storage: {},
+    attributes: {},
   });
   const research = (id: string, changes: Partial<ResearchType> = {}): ResearchType => ({
     id,
@@ -274,7 +243,8 @@ test('rejects rules that name something unknown, or that need each other', () =>
     cost: {},
     researchSeconds: 0,
     researchers: 0,
-    effects: [],
+    modifiers: [],
+    buildingLevel: 1,
     ...changes,
   });
   const center = place('center');
@@ -283,16 +253,16 @@ test('rejects rules that name something unknown, or that need each other', () =>
 
   check([research('a'), research('b', { studiedAt: 'school' })], [place('school', ['a'])])();
   assert.throws(check([research('a', { studiedAt: 'moon' })]), /unknown building "moon"/);
-  const improve = (effect: ResearchEffect) => check([research('a', { effects: [effect] })]);
-  assert.throws(improve({ type: 'buildTime', building: 'moon', percent: 1 }), /"effects" of "a" has the unknown building "moon"/);
-  assert.throws(improve({ type: 'maxWorkers', building: 'center', amount: 1 }), /"center", where nobody works/);
-  assert.throws(improve({ type: 'cost', resource: 'gold', percent: 1 }), /"a" has the resource "gold"/);
   assert.throws(check([], [place('school', ['a'])]), /unknown research "a"/);
   assert.throws(check([research('a', { cost: { gold: 1 } })]), /"a" has the resource "gold"/);
   const circle = [research('a', { requires: ['b'] }), research('b', { requires: ['a'] }), research('c')];
   assert.throws(check(circle), /"a", "b" can never be studied/);
   // It can only be studied in the building that it allows.
   assert.throws(check([research('a', { studiedAt: 'school' })], [place('school', ['a'])]), /"a" can never be studied/);
+  // The same, but with the second level.
+  const school = place('school', [], ['a']);
+  check([research('a', { studiedAt: 'school' })], [school])();
+  assert.throws(check([research('a', { studiedAt: 'school', buildingLevel: 2 })], [school]), /"a" can never be studied/);
 });
 
 test('the player studies through the server', async () => {

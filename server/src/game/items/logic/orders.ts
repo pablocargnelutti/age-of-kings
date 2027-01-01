@@ -2,6 +2,7 @@ import type { CityState } from '../../cities/types/cityState.ts';
 import { countHeld } from '../../people/logic/tools.ts';
 import { addSeconds, secondsUntil } from '../../shared/time.ts';
 import type { CraftOrder, CraftPlace, ItemStock, ItemType } from '../types/itemTypes.ts';
+import { improveItem } from './improveItem.ts';
 
 /** How many items of an order are finished at a moment. Nobody has to be playing meanwhile. */
 export function countMade({ amount, startedAt, secondsEach }: CraftOrder, now: Date): number {
@@ -21,7 +22,12 @@ export function findNextItemTime(order: CraftOrder, now: Date): Date {
 
 /** What a city has of every type of item. */
 export function countItems(city: CityState, itemTypes: ItemType[], now: Date): ItemStock[] {
-  return itemTypes.map(({ id }) => ({ item: id, amount: countItem(city, id, now), inUse: countHeld(city.people, id) }));
+  return itemTypes.map((type) => ({
+    item: type.id,
+    amount: countItem(city, type.id, now),
+    inUse: countHeld(city.people, type.id),
+    attributes: improveItem(type, city.modifiers, now).attributes,
+  }));
 }
 
 /** How many items of a type a city has, also the ones that people hold. */
@@ -33,12 +39,18 @@ export function countItem({ items, orders }: CityState, id: string, now: Date): 
 /** The finished buildings of a city where items can be made. */
 export function describeCraftPlaces(city: CityState, itemTypes: ItemType[], now: Date): CraftPlace[] {
   return city.buildings.flatMap(({ id, type, finishedAt }): CraftPlace[] => {
-    if (finishedAt > now || !itemTypes.some(({ madeAt }) => madeAt === type.id)) return [];
+    const made = itemTypes.filter(({ madeAt }) => madeAt === type.id);
+    if (finishedAt > now || made.length === 0) return [];
+    const place = {
+      buildingId: id,
+      buildingType: type.id,
+      itemTypes: made.map((itemType) => improveItem(itemType, city.modifiers, now, id)),
+    };
     const order = findOrder(city.orders, id, now);
-    if (!order) return [{ buildingId: id, buildingType: type.id, current: null }];
+    if (!order) return [{ ...place, current: null }];
     const { item, amount, startedAt, secondsEach } = order;
     const secondsLeft = secondsUntil(addSeconds(startedAt, amount * secondsEach), now);
     const current = { item, amount, made: countMade(order, now), secondsEach, secondsLeft };
-    return [{ buildingId: id, buildingType: type.id, current }];
+    return [{ ...place, current }];
   });
 }

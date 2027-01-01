@@ -25,6 +25,7 @@ export interface StockItem {
 
 /** What a building does for the stock of its city. */
 export interface StockBuilding {
+  id: string;
   type: BuildingType;
   /** Before this moment it neither stores nor produces. */
   finishedAt: Date;

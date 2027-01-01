@@ -1,6 +1,7 @@
 import type { CityState } from '../../cities/types/cityState.ts';
 import { secondsUntil } from '../../shared/time.ts';
 import type { PlayerResearch, ResearchType, StudyPlace } from '../types/researchTypes.ts';
+import { improveResearch } from './improveResearch.ts';
 
 /** Whether a player has finished all this research. */
 export function isResearched(required: string[], known: PlayerResearch[], now: Date): boolean {
@@ -15,7 +16,8 @@ export function findStudy(known: PlayerResearch[], buildingId: string, now: Date
 /** The finished buildings of a city where something can be studied. */
 export function describeStudyPlaces(city: CityState, researchTypes: ResearchType[], now: Date): StudyPlace[] {
   return city.buildings.flatMap(({ id, type, finishedAt }): StudyPlace[] => {
-    if (finishedAt > now || !researchTypes.some(({ studiedAt }) => studiedAt === type.id)) return [];
+    const studied = researchTypes.filter(({ studiedAt }) => studiedAt === type.id);
+    if (finishedAt > now || studied.length === 0) return [];
     const study = findStudy(city.research, id, now);
     const current = study
       ? {
@@ -24,6 +26,7 @@ export function describeStudyPlaces(city: CityState, researchTypes: ResearchType
           totalSeconds: secondsUntil(study.finishedAt, study.startedAt),
         }
       : null;
-    return [{ buildingId: id, buildingType: type.id, current }];
+    const improved = studied.map((research) => improveResearch(research, city.modifiers, now, id));
+    return [{ buildingId: id, buildingType: type.id, current, researchTypes: improved }];
   });
 }

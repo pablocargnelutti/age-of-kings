@@ -98,23 +98,36 @@ function assertNear(actual: number, expected: number): void {
 
 test('a new city has its people free and its starting stock', async () => {
   const [center] = (await game.cities.getSummary(database)).cities[0]!.buildings;
-  const { buildingTypes } = await game.cities.getSummary(database);
+  const { buildingTypes, researchTypes, itemTypes, trainingTypes } = await game.cities.getSummary(database);
+  const place = { buildingId: center!.id, buildingType: 'townCenter' };
   const economy = await game.cities.getEconomy(database, ana, minute(5));
   assert.equal(economy.people.length, 10);
   assert.deepEqual(economy, {
     people: economy.people,
     freePeople: 10,
-    buildings: [{ buildingId: center!.id, buildingType: 'townCenter', level: 1, upgrade: null }],
+    buildings: [
+      {
+        ...place,
+        level: 1,
+        upgrade: null,
+        nextLevel: null,
+        attributes: {},
+        trainingTypes: trainingTypes.filter(({ taughtAt }) => taughtAt === 'townCenter'),
+      },
+    ],
     stock: [
       { resource: 'food', amount: 0, capacity: 200, perMinute: 0 },
       { resource: 'wood', amount: 100, capacity: 200, perMinute: 0 },
     ],
     workplaces: [],
-    studyPlaces: [{ buildingId: center!.id, buildingType: 'townCenter', current: null }],
-    items: ['axe', 'bow', 'hoe', 'statue'].map((item) => ({ item, amount: 0, inUse: 0 })),
-    craftPlaces: [{ buildingId: center!.id, buildingType: 'townCenter', current: null }],
+    studyPlaces: [
+      { ...place, current: null, researchTypes: researchTypes.filter(({ studiedAt }) => studiedAt === 'townCenter') },
+    ],
+    items: ['axe', 'bow', 'hoe', 'statue'].map((item) => ({ item, amount: 0, inUse: 0, attributes: {} })),
+    craftPlaces: [{ ...place, current: null, itemTypes: itemTypes.filter(({ madeAt }) => madeAt === 'townCenter') }],
     researched: [],
     buildingTypes,
+    researchTypes,
     secondsToNextChange: null,
   });
 });
@@ -130,7 +143,7 @@ test('a farm makes food for the people who work in it, also while nobody looks',
   const economy = await assign(farm, 1, 2);
   assert.equal(economy.freePeople, 9);
   assert.deepEqual(economy.workplaces, [
-    { buildingId: farm.id, produces: 'food', workers: 1, maxWorkers: 8, perMinute: 3 },
+    { buildingId: farm.id, produces: 'food', workers: 1, maxWorkers: 8, typeMaxWorkers: 8, perMinute: 3 },
   ]);
   assertNear(await amountOf('food', 12), 30);
 
@@ -160,11 +173,10 @@ test('counts apart the time before and after a building that makes room', async 
     buildable: true,
     size: { x: 1, y: 1 },
     terrains: [],
-    buildSeconds: 0,
-    requires: [],
-    cost: {},
+    tags: [],
+    levels: [],
     storage: {},
-    upgrades: [],
+    attributes: {},
     ...changes,
   });
   const work = { produces: 'food', maxWorkers: 1, perMinuteWithOneWorker: 10, workerExponent: 1 };

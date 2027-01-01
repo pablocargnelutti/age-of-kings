@@ -11,6 +11,7 @@ import { isResearched } from '../research/logic/studies.ts';
 import { pay } from '../resources/logic/payment.ts';
 import type { World } from '../rules/types/ruleTypes.ts';
 import { addSeconds } from '../shared/time.ts';
+import { improveTraining } from './logic/improveTraining.ts';
 
 /** The courses that people take in the buildings of their city. */
 export class Training {
@@ -45,10 +46,11 @@ export class Training {
       const level = findPersonLevel(person, type.skill, rules);
       if (level < type.fromLevel) throw new GameError('notSkilledEnough');
       if (level >= type.toLevel) throw new GameError('alreadyTrained');
+      const { cost, trainingSeconds, places } = improveTraining(type, city.modifiers, now, buildingId);
       const isInIt = ({ task }: typeof person) => task?.buildingId === buildingId && task.training === type.id;
-      if (city.people.filter(isInIt).length >= type.places) throw new GameError('noPlaceLeft');
+      if (city.people.filter(isInIt).length >= places) throw new GameError('noPlaceLeft');
 
-      pay(city.stock, type.cost);
+      pay(city.stock, cost);
       await saveProgress(transaction, city);
       await startTask(transaction, [person], {
         kind: 'training',
@@ -56,7 +58,7 @@ export class Training {
         skill: null,
         training: type.id,
         startedAt: now,
-        endsAt: addSeconds(now, type.trainingSeconds),
+        endsAt: addSeconds(now, trainingSeconds),
       });
       return describeEconomy(await findCity(this.world, transaction, player, now), rules, now);
     });

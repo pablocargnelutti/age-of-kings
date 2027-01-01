@@ -42,6 +42,7 @@ export class Cities {
       itemTypes: rules.itemTypes,
       skillRules: rules.skills,
       trainingTypes: rules.trainingTypes,
+      attributeTypes: rules.attributeTypes,
       gapRules: { minGapBetweenBuildings, maxGapBetweenBuildings },
       firstBuilding: firstBuilding.id,
       cities,

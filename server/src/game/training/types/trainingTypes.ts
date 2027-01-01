@@ -14,7 +14,7 @@ export interface TrainingType {
   toLevel: number;
   /** Id of the type of building that gives it. */
   taughtAt: string;
-  /** The level that the building needs. */
+  /** The level that the building needs. It comes from the `unlocks` of `rules/buildings.json`. */
   buildingLevel: number;
   /** Ids of the research that the player has to finish before. */
   requires: string[];
@@ -28,7 +28,6 @@ export interface TrainingType {
 
 export type TrainingProblem =
   | 'cannotTrainThere'
-  | 'buildingLevelTooLow'
   | 'notSkilledEnough'
   | 'alreadyTrained'
   | 'noPlaceLeft'

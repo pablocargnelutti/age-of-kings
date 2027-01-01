@@ -26,6 +26,8 @@ export function findCraftObstacle(
   researchTypes: { id: string; name: string }[],
   now: number,
 ): string | undefined {
+  const level = economy.buildings.find(({ buildingId }) => buildingId === place.buildingId)?.level ?? 1;
+  if (level < type.buildingLevel) return `Needs level ${type.buildingLevel} of the building`;
   const missing = type.requires.filter((id) => !economy.researched.includes(id));
   if (missing.length > 0) return `Needs ${missing.map((id) => nameOf(researchTypes, id)).join(', ')}`;
   if (place.current) return GAME_PROBLEMS.alreadyMaking;

@@ -2,11 +2,11 @@ import type { Database } from '../../../database/database.ts';
 import { improveBuilding } from '../../buildings/logic/improveBuilding.ts';
 import { getFootprint } from '../../buildings/logic/placement.ts';
 import { GameError } from '../../GameError.ts';
+import { findCityModifiers } from '../../modifiers/logic/modifiers.ts';
 import { findWorkerLimit } from '../../people/logic/workerLimit.ts';
 import { findPeople, saveExperience } from '../../people/tables/peopleTable.ts';
 import type { Person } from '../../people/types/peopleTypes.ts';
 import type { Player } from '../../players/types/playerTypes.ts';
-import { findEffects } from '../../research/logic/effects.ts';
 import { findPlayerResearch } from '../../research/tables/researchTable.ts';
 import { replaceStock } from '../../resources/tables/stockTable.ts';
 import type { World } from '../../rules/types/ruleTypes.ts';
@@ -27,14 +27,18 @@ export async function findCity(
   if (!found) throw new GameError('noCity');
 
   const research = await findPlayerResearch(database, player);
-  const effects = findEffects(rules.researchTypes, research);
-  const buildings = found.buildings.flatMap(({ id, type: typeId, x, y, turn, finishedAt, ...building }) => {
+  const known = found.buildings.flatMap(({ id, type: typeId, x, y, turn, finishedAt, ...building }) => {
     const type = rules.buildingTypes.find((other) => other.id === typeId);
     if (!type) return [];
-    const workerLimit = findWorkerLimit(map, improveBuilding(type, effects, now), getFootprint(type, { x, y, turn }));
     const { level, upgradeStartedAt, upgradeFinishedAt } = building;
-    return [{ id, type, finishedAt, workerLimit, level, upgradeStartedAt, upgradeFinishedAt }];
+    const footprint = getFootprint(type, { x, y, turn });
+    return [{ id, type, footprint, finishedAt, level, upgradeStartedAt, upgradeFinishedAt }];
   });
+  const modifiers = findCityModifiers(rules.researchTypes, research, known);
+  const buildings = known.map(({ footprint, ...building }) => ({
+    ...building,
+    workerLimit: findWorkerLimit(map, improveBuilding(building.type, modifiers, now, building.id), footprint),
+  }));
   const saved = new Map(found.stock.map(({ resource, amount }) => [resource, amount]));
   const stock = Object.fromEntries(
     rules.resources.map(({ id, startingAmount }) => [id, saved.get(id) ?? startingAmount]),
@@ -43,15 +47,15 @@ export async function findCity(
   // Another request that started later may have been saved first.
   const countedAt = stockCountedAt > now ? stockCountedAt : now;
   const before = { stock, people: findRightTasks(await findPeople(database, id), buildings) };
-  const progress = advanceCity(before, buildings, effects, rules, stockCountedAt, countedAt);
+  const progress = advanceCity(before, buildings, modifiers, rules, stockCountedAt, countedAt);
   return {
     id,
     x,
     y,
     ...progress,
-    buildings: addWorkers(buildings, progress.people, rules),
+    buildings: addWorkers(buildings, progress.people, rules, modifiers, now),
     research,
-    effects,
+    modifiers,
     items: Object.fromEntries(found.items.map(({ item, amount }) => [item, amount])),
     orders: found.buildings.flatMap(({ craftOrder }) => craftOrder ?? []),
     countedAt,

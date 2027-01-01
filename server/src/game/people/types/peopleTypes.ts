@@ -1,3 +1,5 @@
+import type { Modifier } from '../../modifiers/types/modifierTypes.ts';
+
 /** A field where people get better with practice, as `rules/skills.json` describes it. */
 export interface SkillType {
   id: string;
@@ -12,8 +14,8 @@ export interface SkillLevel {
   name: string;
   /** Minutes of practice that it takes to reach it. */
   minutes: number;
-  /** How much more somebody of this level does: 20 is a fifth more. */
-  percent: number;
+  /** What somebody of this level gains, only in the skill where they have it. */
+  modifiers: Modifier[];
 }
 
 export interface SkillRules {
@@ -76,7 +78,10 @@ export interface Workplace {
   /** Id of the resource. */
   produces: string;
   workers: number;
+  /** What this building admits. */
   maxWorkers: number;
+  /** What it would admit with enough of what it gathers around. */
+  typeMaxWorkers: number;
   perMinute: number;
 }
 

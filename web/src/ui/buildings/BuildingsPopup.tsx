@@ -35,7 +35,8 @@ export function BuildingsPopup({ game, onClose }: HudPopupProps) {
     <HudPopup title="Buildings" onClose={onClose}>
       <ul className="building-list">
         {types.map((type) => {
-          const { id, name, model, size, buildSeconds, cost, requires } = type;
+          const { id, name, model, size, levels } = type;
+          const { buildSeconds, cost, requires } = levels[0]!;
           const missing = findMissing(requires);
           return (
             <li key={id}>

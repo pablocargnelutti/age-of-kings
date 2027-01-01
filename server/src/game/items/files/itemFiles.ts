@@ -1,3 +1,4 @@
+import { readAttributes, readModifiers } from '../../modifiers/files/modifierFiles.ts';
 import { asAmounts, asIds, asList, asObject, asString, asWholeNumber, assertUniqueIds, readJson } from '../../shared/jsonFile.ts';
 import type { ItemType } from '../types/itemTypes.ts';
 
@@ -14,16 +15,13 @@ export async function readItemTypes(file: string): Promise<ItemType[]> {
       cost: asAmounts(entry.cost ?? {}, label('cost')),
       craftSeconds: asWholeNumber(entry.craftSeconds, label('craftSeconds'), 1),
       crafters: asWholeNumber(entry.crafters ?? 0, label('crafters')),
+      tags: asIds(entry.tags ?? [], label('tags')),
+      attributes: readAttributes(entry.attributes ?? {}, label('attributes')),
+      modifiers: readModifiers(entry.modifiers ?? [], label('modifiers')),
+      buildingLevel: 1,
     };
     if (entry.description !== undefined) type.description = asString(entry.description, label('description'));
     if (entry.skill !== undefined) type.skill = asString(entry.skill, label('skill'));
-    if (entry.tool !== undefined) {
-      const tool = asObject(entry.tool, label('tool'));
-      type.tool = {
-        skill: asString(tool.skill, `${label('tool')}, "skill",`),
-        percent: asWholeNumber(tool.percent, `${label('tool')}, "percent",`, 1),
-      };
-    }
     if (entry.model !== undefined) type.model = asString(entry.model, label('model'));
     return type;
   });

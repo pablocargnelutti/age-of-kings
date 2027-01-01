@@ -16,6 +16,7 @@ const economy: CityEconomy = {
   items: [],
   researched: [],
   buildingTypes: [],
+  researchTypes: [],
   countedAt: 0,
   changesAt: undefined,
 };

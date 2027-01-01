@@ -1,5 +1,7 @@
 import type { MapPlace } from '../../map/types/mapTypes.ts';
+import type { Attributes, Modifier } from '../../modifiers/types/modifierTypes.ts';
 import type { Amounts } from '../../resources/types/resourceTypes.ts';
+import type { TrainingType } from '../../training/types/trainingTypes.ts';
 
 /** What people do in a building. */
 export interface Work {
@@ -20,13 +22,27 @@ export interface Work {
   };
 }
 
-/** What it takes to give a building one more level. */
-export interface Upgrade {
+/** What a level of a building allows. What is made, studied or taught in it and is not in any level is allowed from the first. */
+export interface Unlocks {
+  /** Ids of `rules/items.json`. */
+  items: string[];
+  /** Ids of `rules/research.json`. */
+  research: string[];
+  /** Ids of `rules/training.json`. */
+  training: string[];
+}
+
+/** A level of a building: what it takes to reach it from the one before, and what it gives. */
+export interface BuildingLevel {
   /** Ids of the research that the player has to finish before. */
   requires: string[];
+  /** What the city pays when it starts to build it. */
   cost: Amounts;
-  /** Real seconds that it takes, without the effects of research. */
+  /** Real seconds that it takes to build. */
   buildSeconds: number;
+  /** What it adds to the levels before it. */
+  modifiers: Modifier[];
+  unlocks: Unlocks;
 }
 
 /** A kind of building, as `rules/buildings.json` describes it. */
@@ -42,12 +58,10 @@ export interface BuildingType {
   size: { x: number; y: number };
   /** Ids of the terrains where it can stand. */
   terrains: string[];
-  /** Real seconds that it takes to build, without the effects of research. */
-  buildSeconds: number;
-  /** Ids of the research that the player has to finish before building it. */
-  requires: string[];
-  /** What the city pays when it starts to build it. */
-  cost: Amounts;
+  /** Words that modifiers can use to change several types at once. */
+  tags: string[];
+  /** The first one is for building it. There is always at least that one. */
+  levels: BuildingLevel[];
   /** What the city can keep thanks to it. */
   storage: Amounts;
   /** Only in buildings where people work. */
@@ -57,8 +71,8 @@ export interface BuildingType {
    * The city does not grow from them.
    */
   maxDistanceFromCenter?: number;
-  /** How to reach each level after the first one: 2, 3... Without any, it only has one. */
-  upgrades: Upgrade[];
+  /** Such as its defense, by the ids of `rules/attributes.json`. */
+  attributes: Attributes;
 }
 
 /** How far a new building has to be from the others, in free tiles between their edges, also diagonally. */
@@ -104,7 +118,7 @@ export interface UpgradeState {
   upgradeFinishedAt: Date | null;
 }
 
-/** What the player sees of the level of a finished building. */
+/** What the player sees of a finished building, with everything that it has gained. */
 export interface FinishedBuilding {
   buildingId: string;
   /** Id of its `BuildingType`. */
@@ -112,6 +126,11 @@ export interface FinishedBuilding {
   level: number;
   /** While it is being upgraded to the next level. */
   upgrade: { secondsLeft: number; totalSeconds: number } | null;
+  /** What it takes to reach the next level and what it gives, or `null` in the last one. */
+  nextLevel: BuildingLevel | null;
+  attributes: Attributes;
+  /** What people can learn in it, also what needs a higher level. */
+  trainingTypes: TrainingType[];
 }
 
 /** The tiles that a building covers. */
@@ -144,4 +163,5 @@ export type BuildingProblem =
   | 'cannotUpgrade'
   | 'alreadyUpgrading'
   | 'notUpgrading'
+  | 'buildingLevelTooLow'
   | SpotProblem;
