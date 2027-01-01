@@ -1,19 +1,21 @@
 import { useState } from 'react';
 import type { CityEconomy, FinishedBuilding } from '../../api/economyApi.ts';
 import { cancelTraining, startTraining, type TrainingType } from '../../api/trainingApi.ts';
-import { HudPopup } from '../hud/HudPopup.tsx';
-import type { HudGame, HudPopupProps } from '../hud/hudTypes.ts';
+import type { GameWindowContentProps, HudGame } from '../hud/hudTypes.ts';
 import { describePerformance } from '../modifiers/describeModifier.ts';
 import { PersonPicture } from '../people/PersonPicture.tsx';
 import { Cost } from '../resources/Cost.tsx';
 import { formatDuration } from '../shared/formatDuration.ts';
+import { GameWindow } from '../shared/GameWindow.tsx';
+import { Icon } from '../shared/Icon.tsx';
 import { nameBuilding, nameOf } from '../shared/names.ts';
+import { Problem } from '../shared/Problem.tsx';
 import { useEconomyRequest } from '../shared/useEconomyRequest.ts';
 import { useNow } from '../shared/useNow.ts';
 import { findCandidates, findTrainees, findTrainingObstacle } from './trainingState.ts';
 
 /** What people can learn in a building of the player, and who is learning it. */
-export function TrainingPopup({ game, buildingId, onClose }: HudPopupProps & { buildingId: string }) {
+export function TrainingWindow({ game, buildingId, onClose }: GameWindowContentProps & { buildingId: string }) {
   const { world, economy, updateEconomy } = game;
   const now = useNow(true);
   const { send, isWaiting, problem } = useEconomyRequest(updateEconomy);
@@ -22,13 +24,14 @@ export function TrainingPopup({ game, buildingId, onClose }: HudPopupProps & { b
 
   const name = nameBuilding(economy.buildings, world.buildingTypes, buildingId);
   return (
-    <HudPopup title={`Train people: ${name}, level ${building.level}`} onClose={onClose}>
-      {problem && (
-        <p role="alert" className="research-problem">
-          {problem}
-        </p>
-      )}
-      <ul className="research-list">
+    <GameWindow
+      title="Train people"
+      subtitle={`${name}, level ${building.level}`}
+      picture={<Icon name="teach" />}
+      onClose={onClose}
+    >
+      <Problem text={problem} />
+      <ul className="training-list">
         {building.trainingTypes.map((type) => (
           <TrainingCard
             key={type.id}
@@ -43,7 +46,7 @@ export function TrainingPopup({ game, buildingId, onClose }: HudPopupProps & { b
           />
         ))}
       </ul>
-    </HudPopup>
+    </GameWindow>
   );
 }
 
@@ -70,36 +73,34 @@ function TrainingCard({ type, building, game, economy, now, isWaiting, onStart, 
   const to = skillRules.levels[type.toLevel - 1]!;
   const gain = describePerformance(to.modifiers);
   return (
-    <li className={`research-card${building.level < type.buildingLevel ? ' is-locked' : ''}`}>
+    <li className={`card training-card${building.level < type.buildingLevel ? ' is-locked' : ''}`}>
       <h3>{type.name}</h3>
       {type.description && <p>{type.description}</p>}
       <p>
         {nameOf(skillRules.skills, type.skill)}: from {from.name} to {to.name}
         {gain && ` (${gain})`}
       </p>
-      <Cost cost={type.cost} resources={resources} economy={economy} now={now} />
       <p>
-        {formatDuration(type.trainingSeconds)}, {trainees.length} / {type.places} places
+        {trainees.length} / {type.places} places
       </p>
       {trainees.length > 0 && (
-        <ul className="trainees">
+        <ul className="rows">
           {trainees.map(({ id, name, task }) => (
             <li key={id}>
               <PersonPicture id={id} />
-              <span>
+              <div>
                 <strong>{name}</strong>
-                <br />
-                {formatDuration(Math.max(0, ((task?.finishesAt ?? now) - now) / 1000))} left
-              </span>
+                <small>{formatDuration(Math.max(0, ((task?.finishesAt ?? now) - now) / 1000))} left</small>
+              </div>
               <button
                 type="button"
-                className="secondary"
+                className="row-button"
                 aria-label={`Take ${name} out`}
                 title="What you paid will be lost"
                 disabled={isWaiting}
                 onClick={() => onCancel(id)}
               >
-                ×
+                <Icon name="close" />
               </button>
             </li>
           ))}
@@ -116,14 +117,18 @@ function TrainingCard({ type, building, game, economy, now, isWaiting, onStart, 
           ))}
         </select>
       )}
-      <button
-        type="button"
-        disabled={obstacle !== undefined || isWaiting}
-        aria-label={person ? `Train ${person.name}: ${type.name}` : `Train: ${type.name}`}
-        onClick={() => person && onStart(person.id)}
-      >
-        Train
-      </button>
+      <div className="pay">
+        <Cost cost={type.cost} seconds={type.trainingSeconds} resources={resources} economy={economy} now={now} />
+        <button
+          type="button"
+          className="button is-main"
+          disabled={obstacle !== undefined || isWaiting}
+          aria-label={person ? `Train ${person.name}: ${type.name}` : `Train: ${type.name}`}
+          onClick={() => person && onStart(person.id)}
+        >
+          Train
+        </button>
+      </div>
     </li>
   );
 }

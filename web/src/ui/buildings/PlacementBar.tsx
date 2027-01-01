@@ -1,6 +1,7 @@
 import type { BuildingType } from '../../api/buildingApi.ts';
 import type { GameProblem } from '../../api/gameProblems.ts';
 import type { Placement } from '../../map/buildings/BuildingPlacer.ts';
+import { Icon } from '../shared/Icon.tsx';
 import { nameOf } from '../shared/names.ts';
 import { GAME_PROBLEMS } from '../shared/problemTexts.ts';
 
@@ -33,20 +34,20 @@ export function PlacementBar({ placement, buildingTypes, problem, onTurn, onConf
         </p>
       </div>
       <button type="button" title="Turn the building (R)" aria-label="Turn the building" onClick={onTurn}>
-        ⟳
+        <Icon name="turnRight" />
       </button>
       <button type="button" title="Cancel (Esc)" aria-label="Cancel" onClick={onCancel}>
-        ×
+        <Icon name="close" />
       </button>
       {/* With a mouse, the click on the map is enough. */}
       <button
         type="button"
-        className="confirm for-touch"
+        className="place for-touch"
         aria-label="Build here"
         disabled={placement.problem !== undefined}
         onClick={onConfirm}
       >
-        ✓
+        <Icon name="check" />
       </button>
     </section>
   );

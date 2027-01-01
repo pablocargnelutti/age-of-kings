@@ -1,0 +1,162 @@
+/* On parchment. */
+:root {
+  --title-font: 'Alegreya', serif;
+  --text-font: 'Alegreya Sans', sans-serif;
+
+  --ink: #33210f;
+  --muted: #6b4d2c;
+  --good: #2f6a1c;
+  --bad: #a32217;
+  --warning: #8a5200;
+  --accent: #8a2a1c;
+  --on-accent: #fff3d8;
+  --line: #a98d5c;
+  --track: #c6ab78;
+  --fill: #5e8f34;
+  --slot: #c9ab70;
+  --card: rgb(255 246 220 / 55%);
+  --brown: #7a5127;
+  --dark: #2c190a;
+  --gold: #e0b95c;
+
+  /* Parts of the icons that would not be seen on both backgrounds. */
+  --wheat: #b57a0c;
+  --steel: #6f8299;
+
+  --parchment: url('../../assets/parchment.jpg');
+  --wood: url('../../assets/wood.jpg');
+  --raised: inset 0 2px 0 #b07c48, inset 0 -2px 0 #43270f, 0 5px 12px rgb(0 0 0 / 50%);
+}
+
+/* On wood. */
+.resource-bar,
+.hud-bar,
+.player-bar,
+.placement-bar,
+.minimap,
+.city-labels {
+  --ink: #fdeecb;
+  --muted: #ecd3a2;
+  --good: #c3e88a;
+  --bad: #ffb9a6;
+  --wheat: #f2c14e;
+  --steel: #c3cfdc;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #1d568c;
+  font-family: var(--text-font);
+  font-size: 17px;
+  line-height: 1.35;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--title-font);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+h3 {
+  font-size: 20px;
+}
+
+h4 {
+  font-size: 17px;
+}
+
+small {
+  display: block;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.gain,
+.is-free {
+  color: var(--good);
+  font-weight: 700;
+}
+
+.is-missing {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.is-leaving {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.between {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.for-touch {
+  display: none;
+}
+
+/* A computer with a touch screen gets both ways. */
+@media (any-pointer: coarse) {
+  .for-touch {
+    display: revert;
+  }
+
+  .for-mouse {
+    display: none;
+  }
+}

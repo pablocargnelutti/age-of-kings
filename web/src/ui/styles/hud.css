@@ -1,0 +1,550 @@
+.map {
+  position: fixed;
+  inset: 0;
+  cursor: grab;
+}
+
+.map:active {
+  cursor: grabbing;
+}
+
+.map canvas {
+  display: block;
+}
+
+.resource-bar,
+.player-bar,
+.hud-bar,
+.placement-bar,
+.minimap {
+  position: fixed;
+  box-sizing: border-box;
+  border: 2px solid var(--dark);
+  color: var(--ink);
+  background: var(--wood);
+  box-shadow: var(--raised);
+}
+
+.resource-bar,
+.hud-bar,
+.placement-bar {
+  /* It is not centred with a transform, because the explanations of the resources are placed from the screen. */
+  right: 0;
+  left: 0;
+  width: fit-content;
+  max-width: calc(100vw - 16px);
+  margin-inline: auto;
+}
+
+.resource-bar {
+  top: 0;
+  /* What it explains goes over the other panels. */
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  padding: 7px 10px;
+  /* With many resources, it slides on a phone. */
+  overflow-x: auto;
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+}
+
+.resource {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: rgb(42 23 10 / 60%);
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.resource:focus-visible {
+  outline-color: var(--gold);
+  outline-offset: -3px;
+}
+
+.resource > .icon,
+.resource > svg {
+  width: 30px;
+  height: 30px;
+}
+
+.resource strong {
+  font-size: 19px;
+}
+
+.resource .capacity {
+  color: var(--muted);
+}
+
+.resource > span > small {
+  color: var(--good);
+}
+
+.resource.is-full > span > small {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.resource .tip {
+  /* It is parchment inside something of wood. */
+  --ink: #33210f;
+  --muted: #6b4d2c;
+  --good: #2f6a1c;
+
+  position: fixed;
+  top: 72px;
+  right: 0;
+  left: 0;
+  display: none;
+  gap: 6px;
+  width: min(330px, 100vw - 32px);
+  margin-inline: auto;
+  color: var(--ink);
+  line-height: 1.3;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.resource:is(:hover, :focus) .tip {
+  display: grid;
+}
+
+/* One at a time: what the mouse is on goes before what was clicked. */
+.resource-bar:has(.resource:hover) .resource:not(:hover) .tip {
+  display: none;
+}
+
+.tip-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  font: 800 18px/1.3 var(--title-font);
+}
+
+.tip-title .gain {
+  font: 700 16px/1.5 var(--text-font);
+}
+
+.player-bar {
+  top: 0;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 10px;
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+}
+
+.player-bar .icon {
+  width: 34px;
+  height: 34px;
+}
+
+.player-bar strong {
+  display: block;
+  max-width: min(150px, 34vw);
+  overflow: hidden;
+  font: 800 19px/1.15 var(--title-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-bar button {
+  position: relative;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.2;
+  text-decoration: underline;
+}
+
+/* Easy to touch without making the plaque bigger. */
+.player-bar button::after {
+  position: absolute;
+  inset: -12px -14px -14px;
+  content: '';
+}
+
+.hud-bar {
+  bottom: 0;
+  display: flex;
+  gap: 4px;
+  padding: 7px 10px;
+  overflow-x: auto;
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+}
+
+.hud-bar button {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 92px;
+  height: 70px;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+.hud-bar button:hover {
+  background: rgb(42 23 10 / 60%);
+}
+
+.hud-bar button:focus-visible,
+.placement-bar button:focus-visible,
+.navigation button:focus-visible {
+  outline-color: var(--gold);
+  outline-offset: -3px;
+}
+
+.hud-bar .icon {
+  width: 36px;
+  height: 36px;
+}
+
+.placement-bar {
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(480px, 100vw - 16px);
+  min-height: 84px;
+  padding: 8px 14px;
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+}
+
+.placement-bar div {
+  flex: 1;
+}
+
+.placement-bar h2 {
+  font-size: 21px;
+}
+
+.placement-bar .is-problem {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.placement-bar button,
+.navigation button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  color: #fdeecb;
+  background: #4a2c14;
+  box-shadow: 0 3px 6px rgb(0 0 0 / 45%);
+}
+
+.placement-bar button:hover,
+.navigation button:hover {
+  background: #6b4220;
+}
+
+.placement-bar .place {
+  background: #4c7a2c;
+}
+
+/* `display: grid` above would show it with a mouse too. */
+@media not (any-pointer: coarse) {
+  .placement-bar .place {
+    display: none;
+  }
+}
+
+.placement-bar .place:disabled {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.navigation {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  width: 216px;
+  pointer-events: none;
+}
+
+.navigation button,
+.minimap {
+  pointer-events: auto;
+}
+
+.minimap {
+  position: static;
+  width: 216px;
+  padding: 2px 6px 6px;
+  border-radius: 8px;
+}
+
+.minimap h1 {
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 24px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.minimap canvas {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 120px;
+  border: 2px solid var(--dark);
+  border-radius: 3px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.notices {
+  position: fixed;
+  top: 84px;
+  right: 16px;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  width: min(340px, 100vw - 32px);
+  pointer-events: none;
+}
+
+.progress-panel {
+  position: fixed;
+  top: 76px;
+  left: 16px;
+  width: 264px;
+  max-height: calc(100dvh - 340px);
+  padding: 0 12px;
+  overflow-y: auto;
+}
+
+.progress-panel summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  font: 800 18px/1.15 var(--title-font);
+  cursor: pointer;
+}
+
+.progress-panel summary span {
+  min-width: 24px;
+  border-radius: 12px;
+  color: var(--on-accent);
+  background: var(--accent);
+  font: 700 15px/24px var(--text-font);
+  text-align: center;
+}
+
+.progress-panel li {
+  border-top: 1px solid #c4a873;
+}
+
+.progress-panel li button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 0;
+  line-height: 1.2;
+}
+
+.progress-panel li button:hover strong {
+  text-decoration: underline;
+}
+
+.progress-panel li button > span {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.progress-panel .icon {
+  width: 30px;
+  height: 30px;
+}
+
+.progress-panel .bar {
+  height: 8px;
+}
+
+.tile-panel {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  width: min(264px, 100vw - 32px);
+}
+
+.tile-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 32px;
+  font-size: 20px;
+  text-transform: capitalize;
+}
+
+.tile-panel .close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+}
+
+.tile-panel .close .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.city-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.city-labels span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 10px;
+  border: 2px solid var(--dark);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--wood);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.city-labels .is-mine {
+  border-color: var(--gold);
+}
+
+.frame-counter {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: #fff;
+  background: rgb(0 0 0 / 60%);
+  font-size: 15px;
+  pointer-events: none;
+}
+
+/* The bars at the top and at the bottom can be as wide as the screen, so everything else goes between them. */
+@media (width < 960px) {
+  .player-bar {
+    top: 72px;
+    left: 8px;
+    border-top: 2px solid var(--dark);
+    border-radius: 10px;
+  }
+
+  .progress-panel {
+    top: 72px;
+    right: 8px;
+    left: auto;
+    width: min(264px, 50vw);
+    /* When it opens, it can cover the minimap. */
+    z-index: 1;
+  }
+
+  .progress-panel[open] {
+    width: min(300px, 100vw - 16px);
+  }
+
+  .notices {
+    top: 140px;
+  }
+
+  .navigation {
+    right: 8px;
+  }
+
+  .tile-panel,
+  .navigation {
+    bottom: 100px;
+  }
+}
+
+@media (width < 520px) {
+  .resource-bar {
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .resource {
+    gap: 5px;
+    padding: 4px 7px;
+  }
+
+  .resource > .icon,
+  .resource > svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .resource strong {
+    font-size: 17px;
+  }
+
+  .resource .capacity {
+    font-size: 14px;
+  }
+
+  .hud-bar {
+    padding: 6px;
+  }
+
+  .hud-bar button {
+    min-width: 72px;
+    height: 64px;
+    font-size: 15px;
+  }
+
+  .hud-bar .icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .navigation,
+  .minimap {
+    width: 168px;
+  }
+
+  .minimap canvas {
+    height: 92px;
+  }
+
+  /* There is no room for it beside the minimap. */
+  .tile-panel {
+    top: 140px;
+    bottom: auto;
+    left: 8px;
+    z-index: 1;
+  }
+}

@@ -50,16 +50,18 @@ Then open http://localhost:5173 and create an account. Controls of the map:
 - Go back to your city with the house, or with the key H.
 - Open the buildings with their button at the bottom, or with the key B. Choose one, move it over the map and click to build it.
   On a touch screen, tap the place and then ✓. Turn it with ⟳ or with the key R, and cancel with × or with Escape.
-- Choose who works in a farm or a lumber camp with “Choose people”, in the panel that opens when you tap it. Whoever works in
+- Choose who works in a farm or a lumber camp with “Choose people”, in the window that opens when you tap it. Whoever works in
   another building leaves it. The bar at the top says what your city has, what it makes per minute and how many people are free.
+- Point at a resource of that bar, or tap it, to see where it comes from. The list on the left has everything that is going on, with
+  the time left. Each row opens its building.
 - See everybody who lives in your city with the button at the bottom or with the key P: what they know, where they work and the tool
   that they hold. Change their work and their tool there.
-- Upgrade a building, or train people in it, from the panel that opens when you tap it.
-- Open the research with its button at the bottom, or with the key T. The panel of a building where something is studied
+- Upgrade a building, or train people in it, from the window that opens when you tap it.
+- Open the research with its button at the bottom, or with the key T. The window of a building where something is studied
   also opens its own.
-- Make tools and weapons with “Make items”, in the panel of a building where something is made. See all of yours in the
+- Make tools and weapons with “Make items”, in the window of a building where something is made. See all of yours in the
   inventory, with its button at the bottom or with the key I.
-- Demolish a building of yours, or cancel its construction, from the panel that opens when you tap it.
+- Demolish a building of yours, or cancel its construction, from the window that opens when you tap it.
 - Tap the minimap to go to that place. Its white frame is what the screen shows.
 
 The server listens on http://127.0.0.1:3100 and plays `map1`. Set `MAP_ID`, `HOST` or `PORT` to change that,

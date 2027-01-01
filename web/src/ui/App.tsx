@@ -49,5 +49,9 @@ export function App() {
     return <ServerDown onRetry={retry} />;
   }
 
-  return <main className="message">Loading…</main>;
+  return (
+    <main className="message">
+      <p className="panel">Loading…</p>
+    </main>
+  );
 }

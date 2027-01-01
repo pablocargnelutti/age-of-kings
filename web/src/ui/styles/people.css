@@ -1,0 +1,143 @@
+.person-picture {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #c9ae79;
+  box-shadow: 0 0 0 2px var(--brown);
+}
+
+.people {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.people-list {
+  display: grid;
+  gap: 8px;
+}
+
+.people-list .rows > li {
+  padding: 2px 0;
+}
+
+.person-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 4px;
+}
+
+.person-row:hover {
+  background: var(--card);
+}
+
+.person-row:focus-visible {
+  outline-offset: -3px;
+}
+
+.person-row[aria-pressed='true'] {
+  background: rgb(230 185 90 / 50%);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.person-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.person-name small:not(.is-free),
+.person-card header p:not(.is-free) {
+  color: var(--muted);
+}
+
+small.is-free {
+  color: var(--good);
+}
+
+small.is-leaving {
+  color: var(--warning);
+}
+
+.person-skill {
+  width: 96px;
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+/* It stays in sight while the list moves. */
+.person-card {
+  position: sticky;
+  top: 0;
+  gap: 12px;
+}
+
+.person-card header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.person-card header h3 {
+  font-size: 26px;
+}
+
+.person-card header .person-picture {
+  width: 72px;
+  height: 72px;
+}
+
+.person-card label {
+  display: grid;
+  gap: 4px;
+}
+
+.tool {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.skills {
+  display: grid;
+  gap: 8px;
+}
+
+.skills .bar {
+  height: 8px;
+  margin-top: 2px;
+}
+
+.people-back {
+  display: none;
+}
+
+.training-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 12px;
+}
+
+@media (width < 700px) {
+  .people {
+    grid-template-columns: 1fr;
+  }
+
+  /* There is only room for the list or for the person. */
+  .people:not(.has-chosen) .person-card,
+  .people.has-chosen .people-list {
+    display: none;
+  }
+
+  .people-back {
+    display: inline-flex;
+  }
+
+  .tabs button {
+    padding: 0 9px;
+  }
+}

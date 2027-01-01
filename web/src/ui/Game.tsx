@@ -42,5 +42,9 @@ export function Game({ player }: { player: Player }) {
     return <ServerDown onRetry={retry} />;
   }
 
-  return <main className="message">Loading the map…</main>;
+  return (
+    <main className="message">
+      <p className="panel">Loading the map…</p>
+    </main>
+  );
 }

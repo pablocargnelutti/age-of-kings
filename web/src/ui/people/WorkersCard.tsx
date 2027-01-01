@@ -3,13 +3,14 @@ import type { CitiesSummary } from '../../api/cityApi.ts';
 import type { CityEconomy, Person, Workplace } from '../../api/economyApi.ts';
 import { assignPerson } from '../../api/peopleApi.ts';
 import { describePerformance } from '../modifiers/describeModifier.ts';
-import { formatRate } from '../resources/formatRate.ts';
+import { Icon } from '../shared/Icon.tsx';
 import { nameBuilding, nameOf } from '../shared/names.ts';
+import { Problem } from '../shared/Problem.tsx';
 import { useEconomyRequest } from '../shared/useEconomyRequest.ts';
 import { PersonPicture } from './PersonPicture.tsx';
 import { findLevel, findPossibleWorkers, findWorkers } from './personState.ts';
 
-export interface WorkerControlsProps {
+export interface WorkersCardProps {
   workplace: Workplace;
   /** Id of the skill that they use here. */
   skill: string | undefined;
@@ -19,8 +20,8 @@ export interface WorkerControlsProps {
 }
 
 /** Who works in a building of the player. The player chooses each person, also among those who work in another building. */
-export function WorkerControls({ workplace, skill, economy, world, onEconomyChange }: WorkerControlsProps) {
-  const { buildingId, produces, maxWorkers, typeMaxWorkers, perMinute } = workplace;
+export function WorkersCard({ workplace, skill, economy, world, onEconomyChange }: WorkersCardProps) {
+  const { buildingId, produces, maxWorkers, typeMaxWorkers } = workplace;
   const { send, isWaiting, problem } = useEconomyRequest(onEconomyChange);
   const [isChoosing, setIsChoosing] = useState(false);
   const workers = findWorkers(economy.people, buildingId);
@@ -38,62 +39,60 @@ export function WorkerControls({ workplace, skill, economy, world, onEconomyChan
   };
 
   return (
-    <div className="workers">
-      <p role="status">
-        <strong>
+    <section className="card workers">
+      <h3 role="status">
+        Workers
+        <span>
           {workers.length} / {maxWorkers}
-        </strong>{' '}
-        workers
-      </p>
-      <p>
-        {resource}: +{formatRate(perMinute)} per minute
-      </p>
-      {workers.length > 0 && (
-        <ul className="trainees">
-          {workers.map((person) => (
-            <li key={person.id}>
-              <PersonPicture id={person.id} />
-              <span>
-                <strong>{person.name}</strong>
-                <small>{describe(person)}</small>
-              </span>
-              <button
-                type="button"
-                className="secondary"
-                aria-label={`Take ${person.name} out`}
-                disabled={isWaiting}
-                onClick={() => void send(() => assignPerson(person.id, null))}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
+        </span>
+      </h3>
+      <ul className="rows">
+        {workers.map((person) => (
+          <li key={person.id}>
+            <PersonPicture id={person.id} />
+            <div>
+              <strong>{person.name}</strong>
+              <small>{describe(person)}</small>
+            </div>
+            <button
+              type="button"
+              className="row-button"
+              aria-label={`Take ${person.name} out`}
+              disabled={isWaiting}
+              onClick={() => void send(() => assignPerson(person.id, null))}
+            >
+              <Icon name="close" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {(!isFull || isChoosing) && (
+        <button type="button" className="add-row" aria-expanded={isChoosing} onClick={() => setIsChoosing(!isChoosing)}>
+          <span className="add-sign">{isChoosing ? <Icon name="up" /> : '+'}</span>
+          <span>
+            <strong>{isChoosing ? 'Done' : 'Choose people'}</strong>
+            <small>{isFull ? 'There is no place left here' : maxWorkers - workers.length === 1 ? '1 place left' : `${maxWorkers - workers.length} places left`}</small>
+          </span>
+        </button>
       )}
       {maxWorkers < typeMaxWorkers && <p>There is not enough {resource.toLowerCase()} around for more workers.</p>}
-      {problem && <p role="alert">{problem}</p>}
-      <div className="actions">
-        <button type="button" aria-expanded={isChoosing} onClick={() => setIsChoosing(!isChoosing)}>
-          {isChoosing ? 'Done' : 'Choose people'}
-        </button>
-      </div>
+      <Problem text={problem} />
       {isChoosing && (
         <>
-          <p>{isFull ? 'There is no place left here.' : `${economy.freePeople} of ${economy.people.length} people are free`}</p>
-          <ul className="trainees">
+          <ul className="rows">
             {possible.map((person) => {
               const from = person.task && nameBuilding(economy.buildings, world.buildingTypes, person.task.buildingId);
               return (
                 <li key={person.id}>
                   <PersonPicture id={person.id} />
-                  <span>
+                  <div>
                     <strong>{person.name}</strong>
                     <small>{describe(person)}</small>
-                    <small className={from ? 'leaves' : undefined}>{from ? `Leaves ${from}` : 'Free'}</small>
-                  </span>
+                    <small className={from ? 'is-leaving' : 'is-free'}>{from ? `Leaves ${from}` : 'Free'}</small>
+                  </div>
                   <button
                     type="button"
-                    className="add"
+                    className="row-button is-add"
                     aria-label={from ? `Bring ${person.name} from ${from}` : `Put ${person.name} to work`}
                     disabled={isFull || isWaiting}
                     onClick={() => void send(() => assignPerson(person.id, buildingId))}
@@ -107,6 +106,6 @@ export function WorkerControls({ workplace, skill, economy, world, onEconomyChan
           {busy > 0 && <p>{busy} more cannot leave what they are doing.</p>}
         </>
       )}
-    </div>
+    </section>
   );
 }

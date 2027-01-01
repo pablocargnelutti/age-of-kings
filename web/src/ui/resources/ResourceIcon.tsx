@@ -4,7 +4,7 @@ import type { ResourceType } from '../../api/economyApi.ts';
 /** The icons that a resource can use, by the name that `rules/resources.json` gives them. */
 const ICONS: Record<string, ReactNode> = {
   wheat: (
-    <svg viewBox="0 0 24 24" aria-hidden="true" fill="#f2c14e">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="var(--wheat)">
       <path d="M11.2 22V9.5h1.6V22zM12 1.5c1.7 1.6 1.7 4.2 0 6-1.7-1.8-1.7-4.4 0-6zM5.5 6.5c3 0 5 1.5 5.3 4.5-3 0-5-1.5-5.3-4.5zm13 0c-3 0-5 1.5-5.3 4.5 3 0 5-1.5 5.3-4.5zm-13 5.5c3 0 5 1.5 5.3 4.5-3 0-5-1.5-5.3-4.5zm13 0c-3 0-5 1.5-5.3 4.5 3 0 5-1.5 5.3-4.5z" />
     </svg>
   ),

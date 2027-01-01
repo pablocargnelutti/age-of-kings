@@ -1,15 +1,19 @@
 import type { Passability } from '../../api/mapApi.ts';
 import type { Tile } from '../../map/MapScene.ts';
+import { Icon } from '../shared/Icon.tsx';
 
 /** What the player can see about the selected tile. */
 export function TilePanel({ tile, onClose }: { tile: Tile; onClose: () => void }) {
   const { x, y, terrain, passability } = tile;
   return (
-    <section className="selection-panel" aria-label="Selected tile">
+    <section className="tile-panel panel" aria-label="Selected tile">
       <button type="button" className="close" aria-label="Close" onClick={onClose}>
-        ×
+        <Icon name="close" />
       </button>
-      <h2>{terrain.id}</h2>
+      <h2>
+        <Icon name="land" />
+        {terrain.id}
+      </h2>
       <p>{describePassability(passability)}</p>
       <p>
         Tile {x}, {y}

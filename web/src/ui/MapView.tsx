@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { build, type BuildingType } from '../api/buildingApi.ts';
+import { build, type Building, type BuildingType } from '../api/buildingApi.ts';
 import type { CitiesSummary } from '../api/cityApi.ts';
 import { type GameProblem, getGameProblem } from '../api/gameProblems.ts';
 import type { MapOverview, MapSummary } from '../api/mapApi.ts';
 import type { Placement } from '../map/buildings/BuildingPlacer.ts';
 import { MapScene, type Selection } from '../map/MapScene.ts';
 import type { MapAssets } from '../map/shared/mapAssets.ts';
-import { BuildingPanel } from './buildings/BuildingPanel.tsx';
+import { BuildingWindow } from './buildings/BuildingWindow.tsx';
 import { PlacementBar } from './buildings/PlacementBar.tsx';
 import { useEconomy } from './cities/useEconomy.ts';
 import { Hud } from './hud/Hud.tsx';
 import type { HudGame } from './hud/hudTypes.ts';
-import { CraftPopup } from './items/CraftPopup.tsx';
+import { CraftWindow } from './items/CraftWindow.tsx';
 import { TilePanel } from './map/TilePanel.tsx';
-import { ResearchPopup } from './research/ResearchPopup.tsx';
+import { ProgressPanel } from './progress/ProgressPanel.tsx';
+import { ResearchWindow } from './research/ResearchWindow.tsx';
 import { ResourceBar } from './resources/ResourceBar.tsx';
-import { TrainingPopup } from './training/TrainingPopup.tsx';
+import { Icon } from './shared/Icon.tsx';
+import { TrainingWindow } from './training/TrainingWindow.tsx';
 
 export interface MapViewProps {
   map: MapSummary;
@@ -43,7 +45,10 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
   const [trainingAt, setTrainingAt] = useState<string>();
   /** While the server answers, another click does not build again. */
   const isBuilding = useRef(false);
-  const hasCity = world.cities.some((city) => city.playerId === playerId);
+  const ownCity = world.cities.find((city) => city.playerId === playerId);
+  const hasCity = ownCity !== undefined;
+  /** The ones of the player, with what they build and demolish meanwhile. */
+  const [buildings, setBuildings] = useState<Building[]>(ownCity?.buildings ?? []);
   const { economy, update, refresh } = useEconomy(hasCity);
 
   const confirmPlacement = async (confirmed: Placement) => {
@@ -51,9 +56,9 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
     isBuilding.current = true;
     try {
       const building = await build(confirmed);
-      const placed = scene.current?.addBuilding(building);
+      scene.current?.addBuilding(building);
       scene.current?.stopPlacing();
-      setSelection(placed && { building: placed });
+      setBuildings((others) => [...others, building]);
       refresh();
     } catch (error) {
       console.error(error);
@@ -108,7 +113,11 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
   }, []);
 
   if (unsupported) {
-    return <main className="message">This browser cannot show the map in 3D.</main>;
+    return (
+      <main className="message">
+        <p className="panel">This browser cannot show the map in 3D.</p>
+      </main>
+    );
   }
 
   const closeSelection = () => {
@@ -121,34 +130,43 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
     scene.current?.startPlacing(type);
   };
 
+  const openBuilding = (buildingId: string) => {
+    const building = buildings.find(({ id }) => id === buildingId);
+    if (ownCity && building) setSelection({ building: { building, city: ownCity } });
+  };
+
   const game: HudGame = { world, assets, economy, updateEconomy: update, startPlacing };
 
   return (
     <main>
       <div ref={container} className="map" />
-      <h1 className="map-name">{map.name}</h1>
-      {economy && <ResourceBar economy={economy} resources={world.resources} />}
+      {economy && (
+        <ResourceBar economy={economy} resources={world.resources} buildingTypes={world.buildingTypes} />
+      )}
       <div className="notices" role="status">
-        {!connected && <p>Connection lost. Trying again…</p>}
-        {!hasCity && <p>This world is full, so you have no city yet. You can look around.</p>}
+        {!connected && <p className="panel">Connection lost. Trying again…</p>}
+        {!hasCity && <p className="panel">This world is full, so you have no city yet. You can look around.</p>}
       </div>
+      {economy && !placement && (
+        <ProgressPanel economy={economy} buildings={buildings} world={world} onOpenBuilding={openBuilding} />
+      )}
       {selection && 'tile' in selection && <TilePanel tile={selection.tile} onClose={closeSelection} />}
       {selection && 'building' in selection && (
-        <BuildingPanel
+        <BuildingWindow
           key={selection.building.building.id}
           {...selection.building}
-          world={world}
+          game={game}
           canDemolish={
             selection.building.city.playerId === playerId && selection.building.building.type !== world.firstBuilding
           }
-          economy={economy}
-          onEconomyChange={update}
           onOpenResearch={() => setStudyingAt(selection.building.building.id)}
           onOpenCrafting={() => setCraftingAt(selection.building.building.id)}
           onOpenTraining={() => setTrainingAt(selection.building.building.id)}
           onDemolished={() => {
             refresh();
-            scene.current?.removeBuilding(selection.building.building.id);
+            const { id } = selection.building.building;
+            scene.current?.removeBuilding(id);
+            setBuildings((others) => others.filter((other) => other.id !== id));
             closeSelection();
           }}
           onClose={closeSelection}
@@ -166,17 +184,17 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
       )}
       {hasCity && !placement && <Hud game={game} />}
       {studyingAt !== undefined && (
-        <ResearchPopup game={game} buildingId={studyingAt} onClose={() => setStudyingAt(undefined)} />
+        <ResearchWindow game={game} buildingId={studyingAt} onClose={() => setStudyingAt(undefined)} />
       )}
       {craftingAt !== undefined && (
-        <CraftPopup game={game} buildingId={craftingAt} onClose={() => setCraftingAt(undefined)} />
+        <CraftWindow game={game} buildingId={craftingAt} onClose={() => setCraftingAt(undefined)} />
       )}
       {trainingAt !== undefined && (
-        <TrainingPopup game={game} buildingId={trainingAt} onClose={() => setTrainingAt(undefined)} />
+        <TrainingWindow game={game} buildingId={trainingAt} onClose={() => setTrainingAt(undefined)} />
       )}
       <div className="navigation">
         <button type="button" title="Turn (Q)" aria-label="Turn clockwise" onClick={() => scene.current?.turn(1)}>
-          ↻
+          <Icon name="turnRight" />
         </button>
         <button
           type="button"
@@ -184,14 +202,17 @@ export function MapView({ map, overview, world, playerId, assets }: MapViewProps
           aria-label="Turn counterclockwise"
           onClick={() => scene.current?.turn(-1)}
         >
-          ↺
+          <Icon name="turnLeft" />
         </button>
         {hasCity && (
           <button type="button" title="My city (H)" aria-label="Go to my city" onClick={() => scene.current?.goToOwnCity()}>
-            ⌂
+            <Icon name="home" />
           </button>
         )}
-        <canvas ref={minimap} className="minimap" aria-label="Minimap" />
+        <div className="minimap">
+          <h1>{map.name}</h1>
+          <canvas ref={minimap} aria-label="Minimap" />
+        </div>
       </div>
     </main>
   );

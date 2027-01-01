@@ -1,0 +1,78 @@
+/* Two columns that fill up by themselves, because each building has different cards. */
+.building-cards {
+  columns: 2;
+  column-gap: 14px;
+}
+
+.building-cards > .card {
+  margin-bottom: 14px;
+  break-inside: avoid;
+}
+
+.figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.figure svg {
+  width: 44px;
+  height: 44px;
+}
+
+.figure strong {
+  font: 800 42px/1 var(--title-font);
+}
+
+.attribute,
+.gains li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.attribute {
+  font-weight: 700;
+}
+
+.gains {
+  display: grid;
+  gap: 4px;
+}
+
+.workers h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.add-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+}
+
+.add-row:hover strong {
+  text-decoration: underline;
+}
+
+.add-sign {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 46px;
+  height: 46px;
+  border: 2px dashed var(--muted);
+  border-radius: 50%;
+  font-size: 26px;
+  line-height: 1;
+}
+
+@media (width < 700px) {
+  .building-cards {
+    columns: 1;
+  }
+}
