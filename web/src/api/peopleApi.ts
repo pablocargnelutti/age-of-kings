@@ -2,12 +2,7 @@ import { type CityEconomy, requestEconomy } from './economyApi.ts';
 
 export type { SkillLevel, SkillRules, SkillType } from '../../../server/src/game/people/types/peopleTypes.ts';
 
-/** Changes how many people work in a building of the player. The server chooses the best ones. */
-export function assignWorkers(buildingId: string, workers: number): Promise<CityEconomy> {
-  return put(`buildings/${buildingId}/workers`, { workers });
-}
-
-/** Puts somebody to work in a building. Without one, they are free. */
+/** Puts somebody to work in a building, also if they were working in another. Without one, they are free. */
 export function assignPerson(personId: string, buildingId: string | null): Promise<CityEconomy> {
   return put(`people/${personId}/work`, { buildingId });
 }

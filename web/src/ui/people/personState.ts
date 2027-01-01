@@ -28,6 +28,24 @@ export function findSkillProgress(
   return { level, rank, progress };
 }
 
+/** The level of somebody in a skill, from 1. */
+export function findLevel({ skills }: Person, skill: string): number {
+  return skills.find((known) => known.skill === skill)?.level ?? 1;
+}
+
+/** The people who work in a building. */
+export function findWorkers(people: Person[], buildingId: string): Person[] {
+  return people.filter(({ task }) => task?.kind === 'work' && task.buildingId === buildingId);
+}
+
+/** The people who can go to work in a building: the free ones first, and the best ones in its skill before the others. */
+export function findPossibleWorkers(people: Person[], buildingId: string, skill: string | undefined): Person[] {
+  const levelOf = (person: Person) => (skill === undefined ? 1 : findLevel(person, skill));
+  return people
+    .filter((person) => canMove(person) && person.task?.buildingId !== buildingId)
+    .toSorted((a, b) => Number(a.task !== undefined) - Number(b.task !== undefined) || levelOf(b) - levelOf(a));
+}
+
 /** Whether somebody can leave what they are doing. A research, an order or a training has to be cancelled first. */
 export function canMove({ task }: Person): boolean {
   return !task || task.kind === 'work';

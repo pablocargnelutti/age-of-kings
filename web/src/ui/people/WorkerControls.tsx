@@ -1,85 +1,112 @@
-import { useRef, useState } from 'react';
-import type { CityEconomy, ResourceType, Workplace } from '../../api/economyApi.ts';
-import { getGameProblem } from '../../api/gameProblems.ts';
-import { assignWorkers } from '../../api/peopleApi.ts';
+import { useState } from 'react';
+import type { CitiesSummary } from '../../api/cityApi.ts';
+import type { CityEconomy, Person, Workplace } from '../../api/economyApi.ts';
+import { assignPerson } from '../../api/peopleApi.ts';
+import { describePerformance } from '../modifiers/describeModifier.ts';
 import { formatRate } from '../resources/formatRate.ts';
-import { nameOf } from '../shared/names.ts';
-import { GAME_PROBLEMS } from '../shared/problemTexts.ts';
+import { nameBuilding, nameOf } from '../shared/names.ts';
+import { useEconomyRequest } from '../shared/useEconomyRequest.ts';
+import { PersonPicture } from './PersonPicture.tsx';
+import { findLevel, findPossibleWorkers, findWorkers } from './personState.ts';
 
 export interface WorkerControlsProps {
   workplace: Workplace;
+  /** Id of the skill that they use here. */
+  skill: string | undefined;
   economy: CityEconomy;
-  resources: ResourceType[];
+  world: CitiesSummary;
   onEconomyChange: (economy: CityEconomy) => void;
 }
 
-/** Puts people to work in a building of the player, or takes them out. */
-export function WorkerControls(props: WorkerControlsProps) {
-  const { workplace, economy, resources, onEconomyChange } = props;
+/** Who works in a building of the player. The player chooses each person, also among those who work in another building. */
+export function WorkerControls({ workplace, skill, economy, world, onEconomyChange }: WorkerControlsProps) {
   const { buildingId, produces, maxWorkers, typeMaxWorkers, perMinute } = workplace;
-  /** What the player asked for, until the server answers. */
-  const [wanted, setWanted] = useState<number>();
-  const nextWanted = useRef<number>(undefined);
-  const isSending = useRef(false);
-  const [problem, setProblem] = useState<string>();
-  const workers = wanted ?? workplace.workers;
-  const names = economy.people
-    .filter(({ task }) => task?.kind === 'work' && task.buildingId === buildingId)
-    .map(({ name }) => name);
-  /** Everybody who could work here: the ones who already do, and the free ones. */
-  const available = workplace.workers + economy.freePeople;
-  const most = Math.min(maxWorkers, available);
-  const free = Math.max(0, available - workers);
+  const { send, isWaiting, problem } = useEconomyRequest(onEconomyChange);
+  const [isChoosing, setIsChoosing] = useState(false);
+  const workers = findWorkers(economy.people, buildingId);
+  const possible = findPossibleWorkers(economy.people, buildingId, skill);
+  const busy = economy.people.length - workers.length - possible.length;
+  const isFull = workers.length >= maxWorkers;
+  const resource = nameOf(world.resources, produces);
 
-  const change = async (count: number) => {
-    setWanted(count);
-    setProblem(undefined);
-    nextWanted.current = count;
-    // Several quick taps are sent together when the server answers the first one.
-    if (isSending.current) return;
-    isSending.current = true;
-    try {
-      while (nextWanted.current !== undefined) {
-        const sent = nextWanted.current;
-        nextWanted.current = undefined;
-        onEconomyChange(await assignWorkers(buildingId, sent));
-      }
-    } catch (error) {
-      console.error(error);
-      nextWanted.current = undefined;
-      setProblem(GAME_PROBLEMS[getGameProblem(error) ?? 'noAnswer']);
-    } finally {
-      isSending.current = false;
-      setWanted(undefined);
-    }
+  /** How good they are here, and what they hold. */
+  const describe = (person: Person) => {
+    const rank = skill === undefined ? undefined : world.skillRules.levels[findLevel(person, skill) - 1];
+    const tool = person.tool === null ? undefined : nameOf(world.itemTypes, person.tool);
+    const level = rank && [rank.name, describePerformance(rank.modifiers)].filter(Boolean).join(' ');
+    return [level, tool].filter(Boolean).join(', ');
   };
 
   return (
     <div className="workers">
-      <div className="stepper">
-        <button type="button" aria-label="One worker less" disabled={workers <= 0} onClick={() => void change(workers - 1)}>
-          −
-        </button>
-        <p role="status">
-          <strong>
-            {workers} / {maxWorkers}
-          </strong>{' '}
-          workers
-        </p>
-        <button type="button" aria-label="One worker more" disabled={workers >= most} onClick={() => void change(workers + 1)}>
-          +
+      <p role="status">
+        <strong>
+          {workers.length} / {maxWorkers}
+        </strong>{' '}
+        workers
+      </p>
+      <p>
+        {resource}: +{formatRate(perMinute)} per minute
+      </p>
+      {workers.length > 0 && (
+        <ul className="trainees">
+          {workers.map((person) => (
+            <li key={person.id}>
+              <PersonPicture id={person.id} />
+              <span>
+                <strong>{person.name}</strong>
+                <small>{describe(person)}</small>
+              </span>
+              <button
+                type="button"
+                className="secondary"
+                aria-label={`Take ${person.name} out`}
+                disabled={isWaiting}
+                onClick={() => void send(() => assignPerson(person.id, null))}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {maxWorkers < typeMaxWorkers && <p>There is not enough {resource.toLowerCase()} around for more workers.</p>}
+      {problem && <p role="alert">{problem}</p>}
+      <div className="actions">
+        <button type="button" aria-expanded={isChoosing} onClick={() => setIsChoosing(!isChoosing)}>
+          {isChoosing ? 'Done' : 'Choose people'}
         </button>
       </div>
-      <p>
-        {free} of {economy.people.length} people are free
-      </p>
-      {names.length > 0 && <p>{names.join(', ')}</p>}
-      <p>
-        {nameOf(resources, produces)}: +{formatRate(perMinute)} per minute
-      </p>
-      {maxWorkers < typeMaxWorkers && <p>There is not enough {nameOf(resources, produces).toLowerCase()} around for more workers.</p>}
-      {workers < maxWorkers && workers >= most && <p>Everybody in your city is already busy.</p>}
-      {problem && <p role="alert">{problem}</p>}
+      {isChoosing && (
+        <>
+          <p>{isFull ? 'There is no place left here.' : `${economy.freePeople} of ${economy.people.length} people are free`}</p>
+          <ul className="trainees">
+            {possible.map((person) => {
+              const from = person.task && nameBuilding(economy.buildings, world.buildingTypes, person.task.buildingId);
+              return (
+                <li key={person.id}>
+                  <PersonPicture id={person.id} />
+                  <span>
+                    <strong>{person.name}</strong>
+                    <small>{describe(person)}</small>
+                    <small className={from ? 'leaves' : undefined}>{from ? `Leaves ${from}` : 'Free'}</small>
+                  </span>
+                  <button
+                    type="button"
+                    className="add"
+                    aria-label={from ? `Bring ${person.name} from ${from}` : `Put ${person.name} to work`}
+                    disabled={isFull || isWaiting}
+                    onClick={() => void send(() => assignPerson(person.id, buildingId))}
+                  >
+                    +
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {busy > 0 && <p>{busy} more cannot leave what they are doing.</p>}
+        </>
+      )}
     </div>
   );
 }
