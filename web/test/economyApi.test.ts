@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { type CityEconomy, stockAt } from '../src/api/economyApi.ts';
 
 const economy: CityEconomy = {
-  people: 10,
+  people: [],
+  buildings: [],
   freePeople: 4,
   stock: [
     { resource: 'food', amount: 10, capacity: 100, perMinute: 6 },

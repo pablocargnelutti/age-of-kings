@@ -9,8 +9,11 @@ import type { GameProblem } from '../src/game/GameError.ts';
 import { GameMap } from '../src/game/map/GameMap.ts';
 import { createPlayer } from '../src/game/players/players.ts';
 import type { Player } from '../src/game/players/types/playerTypes.ts';
-import { countStock, measureProduction } from '../src/game/resources/logic/production.ts';
-import { loadGame } from './loadGame.ts';
+import { advanceCity } from '../src/game/cities/logic/advanceCity.ts';
+import type { Amounts } from '../src/game/resources/types/resourceTypes.ts';
+import { measureProduction } from '../src/game/resources/logic/production.ts';
+import { readGameRules } from '../src/game/rules/gameRules.ts';
+import { loadGame, testRules } from './loadGame.ts';
 import { clearDatabase, openTestDatabase } from './testDatabase.ts';
 
 const SIZE = 100;
@@ -96,16 +99,19 @@ function assertNear(actual: number, expected: number): void {
 test('a new city has its people free and its starting stock', async () => {
   const [center] = (await game.cities.getSummary(database)).cities[0]!.buildings;
   const { buildingTypes } = await game.cities.getSummary(database);
-  assert.deepEqual(await game.cities.getEconomy(database, ana, minute(5)), {
-    people: 10,
+  const economy = await game.cities.getEconomy(database, ana, minute(5));
+  assert.equal(economy.people.length, 10);
+  assert.deepEqual(economy, {
+    people: economy.people,
     freePeople: 10,
+    buildings: [{ buildingId: center!.id, buildingType: 'townCenter', level: 1, upgrade: null }],
     stock: [
       { resource: 'food', amount: 0, capacity: 200, perMinute: 0 },
       { resource: 'wood', amount: 100, capacity: 200, perMinute: 0 },
     ],
     workplaces: [],
     studyPlaces: [{ buildingId: center!.id, buildingType: 'townCenter', current: null }],
-    items: ['axe', 'bow', 'hoe', 'statue'].map((item) => ({ item, amount: 0 })),
+    items: ['axe', 'bow', 'hoe', 'statue'].map((item) => ({ item, amount: 0, inUse: 0 })),
     craftPlaces: [{ buildingId: center!.id, buildingType: 'townCenter', current: null }],
     researched: [],
     buildingTypes,
@@ -115,7 +121,7 @@ test('a new city has its people free and its starting stock', async () => {
 
 test('each extra worker adds a little less', () => {
   const work = { produces: 'food', maxWorkers: 8, perMinuteWithOneWorker: 3, workerExponent: 0.85 };
-  const made = [0, 1, 4, 8].map((workers) => Math.round(measureProduction(work, workers) * 10) / 10);
+  const made = [0, 1, 4, 8].map((workers) => Math.round(measureProduction(work, Array(workers).fill(1)) * 10) / 10);
   assert.deepEqual(made, [0, 3, 9.7, 17.6]);
 });
 
@@ -145,7 +151,8 @@ test('the stock stops at the capacity, which includes only finished buildings', 
   assert.equal(await amountOf('food', 10_000), 400);
 });
 
-test('counts apart the time before and after a building that makes room', () => {
+test('counts apart the time before and after a building that makes room', async () => {
+  const rules = await readGameRules(testRules);
   const type = (changes: Partial<BuildingType>): BuildingType => ({
     id: '',
     name: '',
@@ -157,17 +164,22 @@ test('counts apart the time before and after a building that makes room', () => 
     requires: [],
     cost: {},
     storage: {},
+    upgrades: [],
     ...changes,
   });
   const work = { produces: 'food', maxWorkers: 1, perMinuteWithOneWorker: 10, workerExponent: 1 };
   const buildings = [
-    { type: type({ storage: { food: 50 }, work }), finishedAt: minute(0), workers: 1 },
-    { type: type({ storage: { food: 100 } }), finishedAt: minute(20), workers: 0 },
+    { id: 'farm', type: type({ storage: { food: 50 }, work }), finishedAt: minute(0) },
+    { id: 'barn', type: type({ storage: { food: 100 } }), finishedAt: minute(20) },
   ];
+  const task = { kind: 'work', buildingId: 'farm', skill: null, training: null, startedAt: minute(0), endsAt: null } as const;
+  const people = [{ id: 'ada', name: 'Ada', experience: {}, tool: null, task }];
+  const count = (stock: Amounts, now: Date) =>
+    advanceCity({ stock, people }, buildings, [], rules, minute(0), now).stock;
   // Full from minute 5 to 20, and then 10 per minute again.
-  assert.deepEqual(countStock({ food: 0 }, buildings, [], minute(0), minute(22)), { food: 70 });
+  assert.deepEqual(count({ food: 0 }, minute(22)), { food: 70 });
   // What does not fit stays, but it does not grow.
-  assert.deepEqual(countStock({ food: 80 }, buildings, [], minute(0), minute(10)), { food: 80 });
+  assert.deepEqual(count({ food: 80 }, minute(10)), { food: 80 });
 });
 
 test('rejects workers that do not fit, or that the city does not have', async () => {

@@ -17,9 +17,10 @@ const research = (id: string, changes: Partial<ResearchType> = {}): ResearchType
 });
 
 const idle = { buildingId: '1', buildingType: 'workshop', current: undefined };
-const busy = { buildingId: '2', buildingType: 'workshop', current: { research: 'saws', finishesAt: 9000 } };
+const busy = { buildingId: '2', buildingType: 'workshop', current: { research: 'saws', finishesAt: 9000, totalSeconds: 60 } };
 const economy: CityEconomy = {
-  people: 10,
+  people: [],
+  buildings: [],
   freePeople: 2,
   stock: [{ resource: 'wood', amount: 40, capacity: 100, perMinute: 60 }],
   workplaces: [],
@@ -39,7 +40,7 @@ test('says what a player can do about each research', () => {
     findResearchState(research('carts', changes), { ...economy, ...other }, LATER, buildingId);
   assert.deepEqual(find({}), { kind: 'ready', place: idle });
   assert.deepEqual(find({ id: 'tools' }), { kind: 'done' });
-  assert.deepEqual(find({ id: 'saws' }), { kind: 'current', place: busy, finishesAt: 9000 });
+  assert.deepEqual(find({ id: 'saws' }), { kind: 'current', place: busy, finishesAt: 9000, totalSeconds: 60 });
   assert.deepEqual(find({ requires: ['tools', 'saws'] }), { kind: 'missingResearch', missing: ['saws'] });
   assert.deepEqual(find({ studiedAt: 'school' }), { kind: 'missingBuilding' });
   assert.deepEqual(find({}, { studyPlaces: [busy] }), { kind: 'busyBuilding' });

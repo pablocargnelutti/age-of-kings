@@ -57,6 +57,8 @@ body {
   bottom: 16px;
   box-sizing: border-box;
   width: min(260px, 100vw - 32px);
+  max-height: calc(100dvh - 240px);
+  overflow-y: auto;
 }
 
 .selection-panel h2 {
@@ -733,6 +735,163 @@ body {
 
 .current-order .danger {
   background: #a63a32;
+}
+
+select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid #7d93a8;
+  border-radius: 6px;
+  color: #fff;
+  background: #2b3c4c;
+  font: inherit;
+}
+
+select:disabled {
+  opacity: 0.6;
+}
+
+.item-card .gain {
+  color: #8fdc6a;
+}
+
+.selection-panel .upgrade .cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+
+.selection-panel .upgrade .cost span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.selection-panel .upgrade .cost svg {
+  width: 18px;
+  height: 18px;
+}
+
+.selection-panel .upgrade .is-missing {
+  color: #ffab9f;
+}
+
+.selection-panel .actions .confirm {
+  color: #1d2a36;
+  background: #f2c14e;
+  font-weight: 600;
+}
+
+.selection-panel .actions button.confirm:disabled {
+  cursor: not-allowed;
+}
+
+.person-picture {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #56718a;
+}
+
+.person-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 8%);
+  font-size: 0.85rem;
+}
+
+.person-card header {
+  justify-content: flex-start;
+  gap: 12px;
+  margin: 0;
+}
+
+.person-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.person-card p {
+  margin: 0;
+  color: #c9d6e2;
+}
+
+.person-card label {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.person-card progress {
+  width: 100%;
+  height: 6px;
+  accent-color: #f2c14e;
+}
+
+.person-card .secondary {
+  min-height: 44px;
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
+  background: rgb(255 255 255 / 14%);
+}
+
+.person-card .skills,
+.trainees {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person-card .skills li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+
+.person-card .skills progress {
+  grid-column: 1 / -1;
+}
+
+.person-card .skills .is-new {
+  color: #a9b8c6;
+}
+
+.trainees li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trainees .person-picture {
+  width: 36px;
+  height: 36px;
+}
+
+.trainees span {
+  flex: 1;
+}
+
+.trainees button {
+  width: 44px;
+  padding: 0;
 }
 
 /* The bar at the bottom can be as wide as the screen, so everything else goes above it. */

@@ -94,7 +94,7 @@ test('a research costs resources and occupies people until its time passes', asy
   const started = await study('tools', 0);
   assert.equal(started.freePeople, 8);
   assert.equal(started.stock[1]!.amount, 80);
-  assert.deepEqual(started.studyPlaces[0]!.current, { research: 'tools', secondsLeft: 120 });
+  assert.deepEqual(started.studyPlaces[0]!.current, { research: 'tools', secondsLeft: 120, totalSeconds: 120 });
   assert.equal(started.secondsToNextChange, 120);
   assert.deepEqual(started.researched, []);
 
@@ -182,6 +182,7 @@ test('an effect can be only for a building, or for a resource', () => {
     terrains: ['valley'],
     buildSeconds: 100,
     requires: [],
+    upgrades: [],
     cost: { wood: 50, stone: 50 },
     storage: { food: 200, wood: 100 },
     work: { produces: 'food', maxWorkers: 8, perMinuteWithOneWorker: 3, workerExponent: 1 },
@@ -257,6 +258,7 @@ test('rejects rules that name something unknown, or that need each other', () =>
     name: id,
     model: 'house',
     buildable: true,
+    upgrades: [],
     size: { x: 1, y: 1 },
     terrains: ['valley'],
     buildSeconds: 0,

@@ -118,6 +118,7 @@ function ResearchCard({ type, state, game, economy, now, isWaiting, onStart, onC
       {state.kind === 'current' && (
         <CurrentResearch
           type={type}
+          totalSeconds={state.totalSeconds}
           secondsLeft={Math.max(0, (state.finishesAt - now) / 1000)}
           isWaiting={isWaiting}
           onCancel={() => onCancel(state.place.buildingId)}
@@ -129,13 +130,19 @@ function ResearchCard({ type, state, game, economy, now, isWaiting, onStart, onC
 }
 
 /** Cancelling asks for confirmation, because what was paid does not come back. */
-function CurrentResearch(props: { type: ResearchType; secondsLeft: number; isWaiting: boolean; onCancel: () => void }) {
-  const { type, secondsLeft, isWaiting, onCancel } = props;
+function CurrentResearch(props: {
+  type: ResearchType;
+  totalSeconds: number;
+  secondsLeft: number;
+  isWaiting: boolean;
+  onCancel: () => void;
+}) {
+  const { type, totalSeconds, secondsLeft, isWaiting, onCancel } = props;
   const [isAsking, setIsAsking] = useState(false);
   return (
     <>
       <p>{formatDuration(secondsLeft)} left</p>
-      <progress aria-label={type.name} max={type.researchSeconds} value={type.researchSeconds - secondsLeft} />
+      <progress aria-label={type.name} max={totalSeconds} value={totalSeconds - secondsLeft} />
       {isAsking && <p role="alert">What you paid will be lost.</p>}
       <div className="actions">
         <button

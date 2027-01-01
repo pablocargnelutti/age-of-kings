@@ -10,6 +10,9 @@ const PROBLEM_STATUS: Record<GameProblem, number> = {
   cannotBuildType: 400,
   buildingNotFound: 404,
   cannotDemolish: 409,
+  cannotUpgrade: 409,
+  alreadyUpgrading: 409,
+  notUpgrading: 409,
   outsideMap: 400,
   wrongTerrain: 409,
   resourceInTheWay: 409,
@@ -23,6 +26,10 @@ const PROBLEM_STATUS: Record<GameProblem, number> = {
   cannotWorkThere: 409,
   tooManyWorkers: 409,
   notEnoughPeople: 409,
+  personNotFound: 404,
+  personBusy: 409,
+  notATool: 409,
+  noToolLeft: 409,
   // research
   researchMissing: 409,
   cannotStudyThere: 409,
@@ -33,6 +40,13 @@ const PROBLEM_STATUS: Record<GameProblem, number> = {
   cannotMakeThere: 409,
   alreadyMaking: 409,
   notMaking: 409,
+  // training
+  cannotTrainThere: 409,
+  buildingLevelTooLow: 409,
+  notSkilledEnough: 409,
+  alreadyTrained: 409,
+  noPlaceLeft: 409,
+  notTraining: 409,
 };
 
 /** Makes every route of `server` answer with the problem when the game rejects something. */

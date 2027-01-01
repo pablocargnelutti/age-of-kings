@@ -21,10 +21,16 @@ export function improveBuilding(type: BuildingType, effects: TimedEffect[], at: 
         Math.round(amount * measureFactor(active, kind, resource)),
       ]),
     );
+  const changeSeconds = (seconds: number) => Math.round(seconds * measureFactor(active, 'buildTime'));
   const improved: BuildingType = {
     ...type,
-    buildSeconds: Math.round(type.buildSeconds * measureFactor(active, 'buildTime')),
+    buildSeconds: changeSeconds(type.buildSeconds),
     cost: change(type.cost, 'cost'),
+    upgrades: type.upgrades.map((upgrade) => ({
+      ...upgrade,
+      buildSeconds: changeSeconds(upgrade.buildSeconds),
+      cost: change(upgrade.cost, 'cost'),
+    })),
     storage: change(type.storage, 'storage'),
   };
   if (type.work) {

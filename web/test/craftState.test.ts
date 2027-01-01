@@ -14,7 +14,8 @@ const axe: ItemType = {
   crafters: 1,
 };
 const economy: CityEconomy = {
-  people: 10,
+  people: [],
+  buildings: [],
   freePeople: 1,
   stock: [
     { resource: 'wood', amount: 50, capacity: 100, perMinute: 60 },

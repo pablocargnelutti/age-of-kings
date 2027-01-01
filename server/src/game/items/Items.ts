@@ -1,13 +1,17 @@
 import type { PrismaClient } from '../../database/database.ts';
 import { describeEconomy } from '../cities/logic/describeEconomy.ts';
-import { findCity, openCity, saveStock } from '../cities/tables/ownCity.ts';
+import { findCity, openCity, saveProgress } from '../cities/tables/ownCity.ts';
 import type { CityEconomy } from '../cities/types/cityTypes.ts';
 import { GameError } from '../GameError.ts';
-import { countFreePeople } from '../people/logic/workforce.ts';
+import { rankPeople } from '../people/logic/choosePeople.ts';
+import { measureTaskSeconds } from '../people/logic/skills.ts';
+import { findFreePeople } from '../people/logic/workforce.ts';
+import { startTask, stopTasksAt } from '../people/tables/peopleTable.ts';
 import type { Player } from '../players/types/playerTypes.ts';
 import { isResearched } from '../research/logic/studies.ts';
 import { pay } from '../resources/logic/payment.ts';
 import type { World } from '../rules/types/ruleTypes.ts';
+import { addSeconds } from '../shared/time.ts';
 import { findOrder } from './logic/orders.ts';
 import { stopOrder } from './logic/stopOrder.ts';
 import { closeOrder, insertOrder } from './tables/itemTable.ts';
@@ -20,7 +24,7 @@ export class Items {
     this.world = world;
   }
 
-  /** Starts to make some items in a building, one after another. All of them are paid now. */
+  /** Starts to make some items in a building, one after another, with the best people for it. All of them are paid now. */
   async make(
     database: PrismaClient,
     player: Player,
@@ -38,14 +42,24 @@ export class Items {
       if (type?.madeAt !== building.type.id || building.finishedAt > now) throw new GameError('cannotMakeThere');
       if (findOrder(city.orders, buildingId, now)) throw new GameError('alreadyMaking');
       if (!isResearched(type.requires, city.research, now)) throw new GameError('researchMissing');
-      if (type.crafters > countFreePeople(city, rules, now)) throw new GameError('notEnoughPeople');
+      const crafters = rankPeople(findFreePeople(city.people), type.skill, rules).slice(0, type.crafters);
+      if (crafters.length < type.crafters) throw new GameError('notEnoughPeople');
 
       // The order before this one is finished, but its items are still not with the others.
       const finished = stopOrder(city, rules.itemTypes, buildingId, now);
       if (finished) await closeOrder(transaction, city.id, finished);
       pay(city.stock, Object.fromEntries(Object.entries(type.cost).map(([resource, price]) => [resource, price * amount])));
-      await saveStock(transaction, city);
-      await insertOrder(transaction, { buildingId, item: type.id, amount, startedAt: now, secondsEach: type.craftSeconds });
+      await saveProgress(transaction, city);
+      const secondsEach = measureTaskSeconds(type.craftSeconds, crafters, type.skill, rules);
+      await insertOrder(transaction, { buildingId, item: type.id, amount, startedAt: now, secondsEach });
+      await startTask(transaction, crafters, {
+        kind: 'craft',
+        buildingId,
+        skill: type.skill ?? null,
+        training: null,
+        startedAt: now,
+        endsAt: addSeconds(now, amount * secondsEach),
+      });
       return describeEconomy(await findCity(this.world, transaction, player, now), rules, now);
     });
   }
@@ -58,7 +72,8 @@ export class Items {
       if (!city.buildings.some(({ id }) => id === buildingId)) throw new GameError('buildingNotFound');
       if (!findOrder(city.orders, buildingId, now)) throw new GameError('notMaking');
       await closeOrder(transaction, city.id, stopOrder(city, rules.itemTypes, buildingId, now)!);
-      await saveStock(transaction, city);
+      await saveProgress(transaction, city);
+      await stopTasksAt(transaction, buildingId, 'craft');
       return describeEconomy(await findCity(this.world, transaction, player, now), rules, now);
     });
   }

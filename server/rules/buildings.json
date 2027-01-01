@@ -28,7 +28,11 @@
     "terrains": ["valley", "snow"],
     "buildSeconds": 180,
     "requires": ["basicTools"],
-    "cost": { "wood": 60 }
+    "cost": { "wood": 60 },
+    "upgrades": [
+      { "buildSeconds": 240, "cost": { "wood": 100 } },
+      { "buildSeconds": 600, "cost": { "food": 100, "wood": 180 } }
+    ]
   },
   {
     "id": "farm",
@@ -41,10 +45,15 @@
     "storage": { "food": 200 },
     "work": {
       "produces": "food",
+      "skill": "farming",
       "maxWorkers": 8,
       "perMinuteWithOneWorker": 3,
       "workerExponent": 0.85
-    }
+    },
+    "upgrades": [
+      { "buildSeconds": 180, "cost": { "wood": 60 } },
+      { "buildSeconds": 480, "cost": { "food": 100, "wood": 150 } }
+    ]
   },
   {
     "id": "lumberCamp",
@@ -58,11 +67,16 @@
     "storage": { "wood": 300 },
     "work": {
       "produces": "wood",
+      "skill": "woodcutting",
       "maxWorkers": 8,
       "perMinuteWithOneWorker": 3,
       "workerExponent": 0.85,
       "gathers": { "mapResource": "wood", "reach": 5 }
-    }
+    },
+    "upgrades": [
+      { "buildSeconds": 180, "cost": { "wood": 60 } },
+      { "buildSeconds": 480, "cost": { "food": 100, "wood": 150 } }
+    ]
   },
   {
     "id": "watchtower",
@@ -84,7 +98,11 @@
     "terrains": ["valley", "snow"],
     "buildSeconds": 240,
     "requires": ["education"],
-    "cost": { "wood": 120 }
+    "cost": { "wood": 120 },
+    "upgrades": [
+      { "buildSeconds": 300, "cost": { "wood": 150 } },
+      { "buildSeconds": 720, "cost": { "food": 150, "wood": 200 } }
+    ]
   },
   {
     "id": "armory",

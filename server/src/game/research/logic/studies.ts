@@ -17,7 +17,13 @@ export function describeStudyPlaces(city: CityState, researchTypes: ResearchType
   return city.buildings.flatMap(({ id, type, finishedAt }): StudyPlace[] => {
     if (finishedAt > now || !researchTypes.some(({ studiedAt }) => studiedAt === type.id)) return [];
     const study = findStudy(city.research, id, now);
-    const current = study ? { research: study.research, secondsLeft: secondsUntil(study.finishedAt, now) } : null;
+    const current = study
+      ? {
+          research: study.research,
+          secondsLeft: secondsUntil(study.finishedAt, now),
+          totalSeconds: secondsUntil(study.finishedAt, study.startedAt),
+        }
+      : null;
     return [{ buildingId: id, buildingType: type.id, current }];
   });
 }

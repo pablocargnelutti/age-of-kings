@@ -1,6 +1,6 @@
 [
-  { "id": "axe", "name": "Axe", "madeAt": "townCenter", "cost": { "wood": 10 }, "craftSeconds": 60, "crafters": 2 },
+  { "id": "axe", "name": "Axe", "madeAt": "townCenter", "cost": { "wood": 10 }, "craftSeconds": 60, "crafters": 2, "skill": "crafting" },
   { "id": "bow", "name": "Bow", "madeAt": "townCenter", "requires": ["tools"], "craftSeconds": 60 },
-  { "id": "hoe", "name": "Hoe", "madeAt": "farm", "cost": { "wood": 5 }, "craftSeconds": 60 },
+  { "id": "hoe", "name": "Hoe", "madeAt": "farm", "cost": { "wood": 5 }, "craftSeconds": 60, "tool": { "skill": "farming", "percent": 50 } },
   { "id": "statue", "name": "Statue", "madeAt": "townCenter", "craftSeconds": 60, "crafters": 11 }
 ]

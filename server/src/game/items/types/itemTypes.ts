@@ -18,6 +18,10 @@ export interface ItemType {
   craftSeconds: number;
   /** People of the city who cannot work in anything else meanwhile. */
   crafters: number;
+  /** Id of the skill that they practise, and that makes them faster. */
+  skill?: string;
+  /** Only in what people can hold: how much more they do with it in a skill. 25 is a fourth more. */
+  tool?: { skill: string; percent: number };
 }
 
 /** How many there are of each item, by the id of its type. */
@@ -44,6 +48,8 @@ export interface ItemStock {
   /** Id of its `ItemType`. */
   item: string;
   amount: number;
+  /** How many of them are in somebody's hands. */
+  inUse: number;
 }
 
 /** A finished building where items can be made. */

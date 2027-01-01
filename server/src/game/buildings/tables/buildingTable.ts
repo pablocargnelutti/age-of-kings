@@ -1,6 +1,6 @@
 import type { Database } from '../../../database/database.ts';
 import { getFootprint } from '../logic/placement.ts';
-import type { BuildingRequest, BuildingType, PlacedFootprint, SavedBuilding } from '../types/buildingTypes.ts';
+import type { BuildingRequest, BuildingType, PlacedFootprint, SavedBuilding, UpgradeState } from '../types/buildingTypes.ts';
 
 /** The tiles that every building of a map covers. */
 export async function findFootprints(
@@ -47,8 +47,9 @@ export async function findBuildingType(database: Database, cityId: string, id: s
   return found?.type;
 }
 
-export async function saveWorkers(database: Database, id: string, workers: number): Promise<void> {
-  await database.building.update({ where: { id }, data: { workers } });
+export async function saveUpgrade(database: Database, id: string, upgrade: UpgradeState): Promise<void> {
+  const { level, upgradeStartedAt, upgradeFinishedAt } = upgrade;
+  await database.building.update({ where: { id }, data: { level, upgradeStartedAt, upgradeFinishedAt } });
 }
 
 export async function deleteBuilding(database: Database, id: string): Promise<void> {

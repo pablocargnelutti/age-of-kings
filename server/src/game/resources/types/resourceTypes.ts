@@ -28,7 +28,8 @@ export interface StockBuilding {
   type: BuildingType;
   /** Before this moment it neither stores nor produces. */
   finishedAt: Date;
-  workers: number;
+  /** One number for each person who works in it: what they do compared to a beginner, such as 1.25. */
+  workers: number[];
 }
 
 export type ResourceProblem = 'notEnoughResources';

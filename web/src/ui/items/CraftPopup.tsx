@@ -10,6 +10,7 @@ import { useEconomyRequest } from '../shared/useEconomyRequest.ts';
 import { useNow } from '../shared/useNow.ts';
 import { CraftProgress } from './CraftProgress.tsx';
 import { countAffordable, findCraftObstacle, multiplyCost } from './craftState.ts';
+import { describeTool } from './describeTool.ts';
 import { getItemPictures } from './getItemPictures.ts';
 
 /** What can be made in a building of the player, and what is being made there. */
@@ -70,7 +71,7 @@ interface CraftCardProps {
 }
 
 function CraftCard({ type, place, game, economy, picture, now, isWaiting, onMake }: CraftCardProps) {
-  const { resources, researchTypes } = game.world;
+  const { resources, researchTypes, skillRules } = game.world;
   const [wanted, setWanted] = useState(1);
   const most = Math.max(1, countAffordable(type, economy, now));
   // After paying something else there can be less than what was chosen.
@@ -82,6 +83,7 @@ function CraftCard({ type, place, game, economy, picture, now, isWaiting, onMake
       <img src={picture} alt="" />
       <h3>{type.name}</h3>
       {type.description && <p>{type.description}</p>}
+      {type.tool && <p className="gain">{describeTool(type.tool, skillRules.skills)}</p>}
       <p>You have {owned}</p>
       <div className="stepper">
         <button type="button" aria-label={`Fewer: ${type.name}`} disabled={amount <= 1} onClick={() => setWanted(amount - 1)}>

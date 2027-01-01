@@ -1,4 +1,6 @@
 import type { Building as BuildingAnswer, BuildingRequest } from '../../../server/src/game/buildings/types/buildingTypes.ts';
+import type { CityEconomy as EconomyAnswer } from '../../../server/src/game/cities/types/cityTypes.ts';
+import { type CityEconomy, readEconomy } from './economyApi.ts';
 import { requestAsPlayer } from './http.ts';
 
 export type {
@@ -7,6 +9,7 @@ export type {
   BuildingType,
   GapRules,
   SpotProblem,
+  Upgrade,
 } from '../../../server/src/game/buildings/types/buildingTypes.ts';
 
 export interface Building extends BuildingRequest {
@@ -30,6 +33,17 @@ export async function build({ type, x, y, turn }: BuildingRequest): Promise<Buil
 /** Removes a building of the player, or cancels its construction. */
 export async function demolish(buildingId: string): Promise<void> {
   await requestAsPlayer(`/api/cities/mine/buildings/${buildingId}`, { method: 'DELETE' });
+}
+
+/** Starts to give a building of the player its next level. */
+export async function upgradeBuilding(buildingId: string): Promise<CityEconomy> {
+  const url = `/api/cities/mine/buildings/${buildingId}/upgrade`;
+  return readEconomy(await requestAsPlayer<EconomyAnswer>(url, { method: 'POST' }));
+}
+
+export async function cancelUpgrade(buildingId: string): Promise<CityEconomy> {
+  const url = `/api/cities/mine/buildings/${buildingId}/upgrade`;
+  return readEconomy(await requestAsPlayer<EconomyAnswer>(url, { method: 'DELETE' }));
 }
 
 /** Changes the seconds left for the moment when it ends. */

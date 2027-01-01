@@ -4,6 +4,7 @@ import type { ItemProblem } from './items/types/itemTypes.ts';
 import type { PeopleProblem } from './people/types/peopleTypes.ts';
 import type { ResearchProblem } from './research/types/researchTypes.ts';
 import type { ResourceProblem } from './resources/types/resourceTypes.ts';
+import type { TrainingProblem } from './training/types/trainingTypes.ts';
 
 /** Everything that can be wrong with what a player asks for. Each module says its own. */
 export type GameProblem =
@@ -12,7 +13,8 @@ export type GameProblem =
   | ResourceProblem
   | PeopleProblem
   | ResearchProblem
-  | ItemProblem;
+  | ItemProblem
+  | TrainingProblem;
 
 /** Something cannot be done as a player asked. */
 export class GameError extends Error {

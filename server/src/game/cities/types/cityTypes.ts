@@ -1,9 +1,10 @@
-import type { Building, BuildingType, GapRules } from '../../buildings/types/buildingTypes.ts';
+import type { Building, BuildingType, FinishedBuilding, GapRules } from '../../buildings/types/buildingTypes.ts';
 import type { CraftPlace, ItemStock, ItemType } from '../../items/types/itemTypes.ts';
 import type { MapPlace } from '../../map/types/mapTypes.ts';
-import type { Workplace } from '../../people/types/peopleTypes.ts';
+import type { PersonSummary, SkillRules, Workplace } from '../../people/types/peopleTypes.ts';
 import type { ResearchType, StudyPlace } from '../../research/types/researchTypes.ts';
 import type { ResourceType, StockItem } from '../../resources/types/resourceTypes.ts';
+import type { TrainingType } from '../../training/types/trainingTypes.ts';
 
 /** The numbers of `rules/cities.json`. */
 export interface CityRules extends GapRules {
@@ -11,7 +12,7 @@ export interface CityRules extends GapRules {
   firstBuilding: BuildingType;
   /** Tiles between the center of a new city and the center of any other. */
   minDistanceBetweenCities: number;
-  /** Everybody who lives in a city. For now, it does not change. */
+  /** How many live in a new city. For now, it does not change. */
   people: number;
 }
 
@@ -24,9 +25,12 @@ export interface City extends MapPlace {
 
 /** The people and the resources of a city. Only its player can see them. */
 export interface CityEconomy {
-  people: number;
-  /** The ones who neither work, nor study, nor make items. */
+  /** Everybody who lives in the city, by name. */
+  people: PersonSummary[];
+  /** How many of them neither work, nor study, nor make items, nor are in a training. */
   freePeople: number;
+  /** The finished buildings, with their level. */
+  buildings: FinishedBuilding[];
   stock: StockItem[];
   /** The finished buildings where people can work. */
   workplaces: Workplace[];
@@ -40,7 +44,7 @@ export interface CityEconomy {
   researched: string[];
   /** Every type of building with what the player has gained with their research until now. */
   buildingTypes: BuildingType[];
-  /** Until the next building, research or item is finished, which changes the rest, or `null` if there is none. */
+  /** Until the next building, research, item or training is finished, or somebody reaches a level, which changes the rest, or `null` if there is none. */
   secondsToNextChange: number | null;
 }
 
@@ -50,6 +54,8 @@ export interface CitiesSummary {
   researchTypes: ResearchType[];
   resources: ResourceType[];
   itemTypes: ItemType[];
+  skillRules: SkillRules;
+  trainingTypes: TrainingType[];
   gapRules: GapRules;
   /** Id of the type that every city has on its center. It cannot be demolished. */
   firstBuilding: string;

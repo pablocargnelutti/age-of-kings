@@ -6,6 +6,7 @@ import { People } from './people/People.ts';
 import { Research } from './research/Research.ts';
 import { checkGameRules } from './rules/gameRules.ts';
 import type { GameRules } from './rules/types/ruleTypes.ts';
+import { Training } from './training/Training.ts';
 
 /** Everything that players can do, by module. */
 export class Game {
@@ -15,6 +16,7 @@ export class Game {
   readonly people: People;
   readonly research: Research;
   readonly items: Items;
+  readonly training: Training;
 
   /** Fails if the rules do not make sense together, or with the map. */
   constructor(map: GameMap, rules: GameRules) {
@@ -26,5 +28,6 @@ export class Game {
     this.people = new People(world);
     this.research = new Research(world);
     this.items = new Items(world);
+    this.training = new Training(world);
   }
 }

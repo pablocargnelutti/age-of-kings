@@ -25,6 +25,9 @@ export function WorkerControls(props: WorkerControlsProps) {
   const isSending = useRef(false);
   const [problem, setProblem] = useState<string>();
   const workers = wanted ?? workplace.workers;
+  const names = economy.people
+    .filter(({ task }) => task?.kind === 'work' && task.buildingId === buildingId)
+    .map(({ name }) => name);
   const most = Math.min(maxWorkers, workplace.workers + economy.freePeople);
 
   const change = async (count: number) => {
@@ -66,11 +69,12 @@ export function WorkerControls(props: WorkerControlsProps) {
           +
         </button>
       </div>
+      {names.length > 0 && <p>{names.join(', ')}</p>}
       <p>
         {nameOf(resources, produces)}: +{formatRate(perMinute)} per minute
       </p>
       {maxWorkers < typeMaxWorkers && <p>There is not enough {nameOf(resources, produces).toLowerCase()} around for more workers.</p>}
-      {workers < maxWorkers && workers >= most && <p>Everybody in your city is already working.</p>}
+      {workers < maxWorkers && workers >= most && <p>Everybody in your city is already busy.</p>}
       {problem && <p role="alert">{problem}</p>}
     </div>
   );

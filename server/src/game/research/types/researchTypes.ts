@@ -37,6 +37,8 @@ export interface ResearchType {
   researchSeconds: number;
   /** People of the city who cannot work in anything else meanwhile. */
   researchers: number;
+  /** Id of the skill that they practise, and that makes them faster. */
+  skill?: string;
   effects: ResearchEffect[];
 }
 
@@ -46,6 +48,7 @@ export interface PlayerResearch {
   research: string;
   /** Where it was started, or `null` if that building is gone. */
   buildingId: string | null;
+  startedAt: Date;
   finishedAt: Date;
 }
 
@@ -61,7 +64,7 @@ export interface StudyPlace {
   /** Id of its `BuildingType`, which says what can be studied there. */
   buildingType: string;
   /** What is being studied now. */
-  current: { research: string; secondsLeft: number } | null;
+  current: { research: string; secondsLeft: number; totalSeconds: number } | null;
 }
 
 export type ResearchProblem =

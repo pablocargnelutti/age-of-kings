@@ -42,14 +42,14 @@ model Session {
 
 /// Who an account is inside the world. Everything in the game belongs to a player, never to an account.
 model Player {
-  id        String   @id @default(uuid(7)) @db.Uuid
+  id        String           @id @default(uuid(7)) @db.Uuid
   /// One player per account, because there is only one world.
-  accountId String   @unique @map("account_id") @db.Uuid
+  accountId String           @unique @map("account_id") @db.Uuid
   name      String
   /// The name in lowercase, so that "Ana" and "ana" cannot both exist.
-  nameKey   String   @unique @map("name_key")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  account   Account  @relation(fields: [accountId], references: [id])
+  nameKey   String           @unique @map("name_key")
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  account   Account          @relation(fields: [accountId], references: [id])
   cities    City[]
   research  PlayerResearch[]
 
@@ -68,12 +68,13 @@ model City {
   x              Int
   y              Int
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  /// When its stock was saved. What it has now is calculated from then.
+  /// When its stock and the experience of its people were saved. What they are now is calculated from then.
   stockCountedAt DateTime     @default(now()) @map("stock_counted_at") @db.Timestamptz(3)
   player         Player       @relation(fields: [playerId], references: [id])
   buildings      Building[]
   stock          StockEntry[]
   items          ItemEntry[]
+  people         Person[]
 
   /// For now, each player has one city.
   @@unique([playerId, mapId])
@@ -98,26 +99,78 @@ model StockEntry {
 // --- game/buildings/ ---
 
 model Building {
-  id         String   @id @default(uuid(7)) @db.Uuid
-  cityId     String   @map("city_id") @db.Uuid
+  id                String           @id @default(uuid(7)) @db.Uuid
+  cityId            String           @map("city_id") @db.Uuid
   /// An id of `rules/buildings.json`.
-  type       String
+  type              String
   /// The tile of its corner with the lowest x and y.
-  x          Int
-  y          Int
+  x                 Int
+  y                 Int
   /// Quarters of a turn, clockwise seen from above.
-  turn       Int      @default(0)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  turn              Int              @default(0)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   /// When it stops being under construction. By default it is born finished, like the center of a city.
-  finishedAt DateTime @default(now()) @map("finished_at") @db.Timestamptz(3)
-  /// People of the city who work in it.
-  workers    Int      @default(0)
-  city       City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
-  research   PlayerResearch[]
-  craftOrder CraftOrder?
+  finishedAt        DateTime         @default(now()) @map("finished_at") @db.Timestamptz(3)
+  /// The one it has, or the one it is being upgraded to. The first one is 1.
+  level             Int              @default(1)
+  /// Only after its first upgrade.
+  upgradeStartedAt  DateTime?        @map("upgrade_started_at") @db.Timestamptz(3)
+  /// Until then, it still has the level before.
+  upgradeFinishedAt DateTime?        @map("upgrade_finished_at") @db.Timestamptz(3)
+  city              City             @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  research          PlayerResearch[]
+  craftOrder        CraftOrder?
+  people            Person[]
 
   @@index([cityId])
   @@map("buildings")
+}
+
+// --- game/people/ ---
+
+enum TaskKind {
+  work
+  research
+  craft
+  training
+}
+
+/// Somebody who lives in a city.
+model Person {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  cityId        String            @map("city_id") @db.Uuid
+  name          String
+  /// What they hold: an id of `rules/items.json`. It still counts as one of the items of the city.
+  tool          String?
+  /// What they are doing. The columns below are only for that, and are empty when they are free.
+  task          TaskKind?
+  buildingId    String?           @map("building_id") @db.Uuid
+  /// What they practise meanwhile. For work, the rules of the building say it.
+  taskSkill     String?           @map("task_skill")
+  /// An id of `rules/training.json`.
+  training      String?
+  taskStartedAt DateTime?         @map("task_started_at") @db.Timestamptz(3)
+  /// Work does not end on its own.
+  taskEndsAt    DateTime?         @map("task_ends_at") @db.Timestamptz(3)
+  city          City              @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  building      Building?         @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  experience    ExperienceEntry[]
+
+  @@index([cityId])
+  @@index([buildingId])
+  @@map("people")
+}
+
+/// How much a person had practised a skill at the `stockCountedAt` of their city.
+model ExperienceEntry {
+  personId String @map("person_id") @db.Uuid
+  /// An id of `rules/skills.json`.
+  skill    String
+  minutes  Float
+  person   Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@id([personId, skill])
+  @@map("person_experience")
 }
 
 // --- game/items/ ---
