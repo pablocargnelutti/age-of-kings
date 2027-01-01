@@ -5,7 +5,7 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 
-const { HOST = '127.0.0.1', PORT = '3000' } = process.env;
+const { HOST = '127.0.0.1', PORT = '3100' } = process.env;
 const serverHost = HOST === '0.0.0.0' ? '127.0.0.1' : HOST;
 
 // The programs run directly instead of through `npm run dev`, so that stopping them leaves nothing behind.

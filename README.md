@@ -62,7 +62,7 @@ Then open http://localhost:5173 and create an account. Controls of the map:
 - Demolish a building of yours, or cancel its construction, from the panel that opens when you tap it.
 - Tap the minimap to go to that place. Its white frame is what the screen shows.
 
-The server listens on http://127.0.0.1:3000 and plays `map1`. Set `MAP_ID`, `HOST` or `PORT` to change that,
+The server listens on http://127.0.0.1:3100 and plays `map1`. Set `MAP_ID`, `HOST` or `PORT` to change that,
 for example `MAP_ID=map2 npm run dev`. Settings can also be written in `server/.env`; `server/.env.example` has them all.
 
 | Request | Answer |
